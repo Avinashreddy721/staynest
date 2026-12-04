@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@theme {
+	--font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+	--font-display: "Fraunces", Georgia, serif;
+
+	/* Deep lagoon ink, cool mineral paper, one saffron signal. */
+	--color-ink: #0d2b2e;
+	--color-paper: #eff3ef;
+	--color-card: #fbfcfa;
+	--color-line: #d2dcd5;
+	--color-mist: #e1ebe5;
+	--color-sage: #11705f;
+	--color-sage-deep: #0a4a40;
+	--color-sun: #f2b53b;
+	--color-clay: #b63f2e;
+}
+
+@layer base {
+	html {
+		scroll-behavior: smooth;
+		-webkit-text-size-adjust: 100%;
+	}
+	body {
+		margin: 0;
+		background: var(--color-paper);
+		color: var(--color-ink);
+		font-family: var(--font-sans);
+		-webkit-font-smoothing: antialiased;
+	}
+	h1,
+	h2,
+	h3 {
+		font-family: var(--font-display);
+		letter-spacing: -0.01em;
+	}
+	:focus-visible {
+		outline: 2px solid var(--color-sage);
+		outline-offset: 2px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		html {
+			scroll-behavior: auto;
+		}
+	}
+}
+
+/* Full-bleed hero: real photography under a lagoon wash, with a gradient fallback. */
+.hero-atmosphere {
+	background-color: #0d2b2e;
+	background-image:
+		linear-gradient(105deg, rgb(7 30 33 / 0.94) 8%, rgb(13 43 46 / 0.72) 48%, rgb(13 43 46 / 0.35) 100%),
+		radial-gradient(70% 60% at 85% 20%, rgb(242 181 59 / 0.28), transparent 70%),
+		url("https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=2000&q=70");
+	background-size: cover;
+	background-position: center;
+}
+
+.hero-grain::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	opacity: 0.12;
+	background-image: repeating-linear-gradient(
+		135deg,
+		transparent 0 14px,
+		rgb(255 255 255 / 0.5) 14px 15px
+	);
+	mask-image: linear-gradient(to bottom, transparent, black 40%, transparent);
+}
+
+.auth-atmosphere {
+	background-color: #0d2b2e;
+	background-image:
+		linear-gradient(160deg, rgb(7 30 33 / 0.92), rgb(17 112 95 / 0.55)),
+		url("https://images.unsplash.com/photo-1520277739336-7bf67edfa768?auto=format&fit=crop&w=1400&q=60");
+	background-size: cover;
+	background-position: center;
+}
+
+dialog::backdrop {
+	background: rgb(7 30 33 / 0.55);
+	backdrop-filter: blur(2px);
+}

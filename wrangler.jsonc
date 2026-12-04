@@ -1,0 +1,53 @@
+/**
+ * StayNest Worker configuration.
+ *
+ * https://developers.cloudflare.com/workers/wrangler/configuration/
+ */
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "staynest",
+	"main": "worker/index.ts",
+	// Newest date supported by the workerd binary shipped with
+	// @cloudflare/vite-plugin@1.70.2. A later date prevents `npm run dev` from starting.
+	"compatibility_date": "2026-11-30",
+	"compatibility_flags": ["nodejs_compat"],
+	"upload_source_maps": true,
+	"observability": {
+		"enabled": true,
+		"logs": {
+			"enabled": true,
+			"head_sampling_rate": 1
+		},
+		"traces": {
+			"enabled": true,
+			"head_sampling_rate": 0.01
+		}
+	},
+	"assets": {
+		"not_found_handling": "single-page-application",
+		// API routes always enter the Worker, including direct visits to /api/*.
+		"run_worker_first": ["/api/*"]
+	},
+	/**
+	 * D1 binding. The React app never uses this. Only Worker code reads env.DB.
+	 * https://developers.cloudflare.com/d1/
+	 */
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "staynest-db",
+			"database_id": "7fa78e00-841d-4f8d-a008-3ebb01e2c257",
+			"migrations_dir": "migrations"
+		}
+	],
+	/**
+	 * Non-secret runtime configuration.
+	 * Secrets such as BOOTSTRAP_SECRET belong in Wrangler secrets / .dev.vars,
+	 * not in this file. This MVP does not require KV or R2 bindings.
+	 */
+	"vars": {
+		"APP_ENV": "production",
+		"ALLOWED_ORIGINS": "https://staynest.com",
+		"SESSION_TTL_SECONDS": "604800"
+	}
+}
