@@ -31,6 +31,7 @@ export function LandingPage() {
 	);
 }
 
+
 function Hero() {
 	return (
 		<section className="hero-atmosphere hero-grain relative isolate flex min-h-[94svh] items-end overflow-hidden text-white">
