@@ -1,3 +1,6 @@
 # Copy to .dev.vars for local development (never commit .dev.vars).
-# Used only by POST /api/bootstrap/first-owner.
-BOOTSTRAP_SECRET=best
+BOOTSTRAP_SECRET=change-me-local-bootstrap-secret
+
+# Optional local overrides (these win over wrangler.jsonc vars in `npm run dev`):
+# APP_ENV=development
+# ALLOWED_ORIGINS=http://localhost:5173

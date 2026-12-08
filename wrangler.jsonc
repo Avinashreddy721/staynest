@@ -46,9 +46,17 @@
 	 * Secrets such as BOOTSTRAP_SECRET belong in Wrangler secrets / .dev.vars,
 	 * not in this file. This MVP does not require KV or R2 bindings.
 	 */
+	/**
+	 * ALLOWED_ORIGINS must include every browser origin that calls /api.
+	 * Local + current production Worker URL are both listed.
+	 * In Cloudflare dashboard for staynest-app, also set:
+	 * APP_ENV=production
+	 * ALLOWED_ORIGINS=https://staynest-app.myapp-721.workers.dev
+	 * (or keep both origins comma-separated)
+	 */
 	"vars": {
-		"APP_ENV": "production",
-		"ALLOWED_ORIGINS": "https://staynest.com",
+		"APP_ENV": "development",
+		"ALLOWED_ORIGINS": "http://localhost:5173,https://staynest-app.myapp-721.workers.dev",
 		"SESSION_TTL_SECONDS": "604800"
 	}
 }
