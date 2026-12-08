@@ -8,7 +8,7 @@ import { useResource } from "../lib/useResource.ts";
 const steps = [
 	{
 		title: "Apply",
-		body: "Pick your hostel, create an account and verify your email. Your application reaches the property team instantly.",
+		body: "Create an account and verify your email. Your application reaches the property team instantly.",
 	},
 	{
 		title: "Get approved",
@@ -167,7 +167,7 @@ function OrganizationCard({ organization }: { organization: PublicOrganization }
 				<div className="text-ink/60">
 					{organization.contactPhone ?? organization.contactEmail ?? "Contact via application"}
 				</div>
-				<Link className="font-semibold text-sage hover:underline" to={`/register?org=${organization.id}`}>
+				<Link className="font-semibold text-sage hover:underline" to="/register">
 					Apply here →
 				</Link>
 			</div>
