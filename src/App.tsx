@@ -63,7 +63,8 @@ export default function App() {
 				<Route element={<VerifyEmailPage />} path="/verify-email" />
 				<Route element={<ForgotPasswordPage />} path="/forgot-password" />
 				<Route element={<ResetPasswordPage />} path="/reset-password" />
-				{import.meta.env.DEV ? <Route element={<BootstrapPage />} path="/setup" /> : null}
+				{/* One-time first owner setup. API still requires BOOTSTRAP_SECRET and fails if an org exists. */}
+				<Route element={<BootstrapPage />} path="/setup" />
 			</Route>
 
 			<Route element={<RequireAuth />}>

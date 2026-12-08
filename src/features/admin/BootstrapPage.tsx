@@ -112,8 +112,9 @@ export function BootstrapPage() {
 		<div>
 			<h1 className="font-display text-4xl font-semibold">First owner setup</h1>
 			<p className="mt-2 text-sm text-ink/65">
-				Creates the first organization and its owner. Needs the Worker’s <code>BOOTSTRAP_SECRET</code>
-				(from <code>.dev.vars</code> locally) and only works while no owner exists.
+				Creates the first organization and its owner. Needs the Worker’s{" "}
+				<code>BOOTSTRAP_SECRET</code> (from <code>.dev.vars</code> locally, or the Cloudflare Worker
+				secret in production). Only works while no organization exists.
 			</p>
 			<form className="mt-8 space-y-4" noValidate onSubmit={handleSubmit}>
 				{formError ? <Alert tone="error">{formError}</Alert> : null}
