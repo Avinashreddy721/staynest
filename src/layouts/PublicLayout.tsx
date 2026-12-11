@@ -9,6 +9,7 @@ import { ButtonLink, cx } from "../components/ui/index.tsx";
 const navLinks = [
 	{ to: "/#how", label: "How it works" },
 	{ to: "/#properties", label: "Stays" },
+	{ to: "/#pricing", label: "Pricing" },
 	{ to: "/#contact", label: "Help" },
 ];
 
@@ -71,8 +72,8 @@ export function PublicLayout() {
 								<ButtonLink to="/login" variant={overlay ? "ghost" : "secondary"} className={overlay ? "text-white hover:bg-white/10 hover:text-white" : ""}>
 									Sign in
 								</ButtonLink>
-								<ButtonLink to="/register" variant={overlay ? "light" : "primary"}>
-									Apply for a bed
+								<ButtonLink to="/signup" variant={overlay ? "light" : "primary"}>
+									Start free trial
 								</ButtonLink>
 							</>
 						)}
@@ -112,7 +113,10 @@ export function PublicLayout() {
 								<ButtonLink to={homePathFor(memberships)}>Open workspace</ButtonLink>
 							) : (
 								<>
-									<ButtonLink to="/register">Apply for a bed</ButtonLink>
+									<ButtonLink to="/signup">Start free trial</ButtonLink>
+									<ButtonLink to="/register" variant="secondary">
+										Apply for a bed
+									</ButtonLink>
 									<ButtonLink to="/login" variant="secondary">
 										Sign in
 									</ButtonLink>
@@ -141,6 +145,7 @@ export function PublicLayout() {
 						<ul className="mt-4 space-y-2.5 text-sm text-white/80">
 							<li><Link className="hover:text-white" to="/#how">How it works</Link></li>
 							<li><Link className="hover:text-white" to="/#properties">Find a hostel</Link></li>
+							<li><Link className="hover:text-white" to="/signup">Run a hostel on StayNest</Link></li>
 							<li><Link className="hover:text-white" to="/register">Apply as a resident</Link></li>
 							<li><Link className="hover:text-white" to="/login">Sign in</Link></li>
 						</ul>

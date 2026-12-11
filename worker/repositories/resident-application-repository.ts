@@ -13,6 +13,14 @@ export type ResidentApplicationDetailRow = ResidentApplicationRow & {
 	reviewed_by_user_id: string | null;
 	reviewed_at: string | null;
 	rejection_reason: string | null;
+	phone: string | null;
+	desired_move_in_date: string | null;
+	preferred_sharing: number | null;
+	occupation: string | null;
+	emergency_contact_name: string | null;
+	emergency_contact_phone: string | null;
+	notes: string | null;
+	organization_name: string;
 	applicant_name: string;
 	applicant_email: string;
 	applicant_phone: string | null;
@@ -22,9 +30,23 @@ export type ResidentApplicationDetailRow = ResidentApplicationRow & {
 	reviewed_by_name: string | null;
 };
 
+/** Optional details an applicant provides with their application. */
+export type ApplicationDetailsInput = {
+	phone?: string | null;
+	desiredMoveInDate?: string | null;
+	preferredSharing?: number | null;
+	occupation?: string | null;
+	emergencyContactName?: string | null;
+	emergencyContactPhone?: string | null;
+	notes?: string | null;
+};
+
 const APPLICATION_DETAIL_SELECT = `SELECT
 	ra.id, ra.organization_id, ra.user_id, ra.requested_property_id, ra.status,
 	ra.submitted_at, ra.reviewed_by_user_id, ra.reviewed_at, ra.rejection_reason,
+	ra.phone, ra.desired_move_in_date, ra.preferred_sharing, ra.occupation,
+	ra.emergency_contact_name, ra.emergency_contact_phone, ra.notes,
+	o.name AS organization_name,
 	u.full_name AS applicant_name,
 	u.email AS applicant_email,
 	u.phone AS applicant_phone,
@@ -33,6 +55,7 @@ const APPLICATION_DETAIL_SELECT = `SELECT
 	p.name AS requested_property_name,
 	rv.full_name AS reviewed_by_name
 FROM resident_applications ra
+INNER JOIN organizations o ON o.id = ra.organization_id
 INNER JOIN users u ON u.id = ra.user_id
 LEFT JOIN properties p
 	ON p.organization_id = ra.organization_id AND p.id = ra.requested_property_id
@@ -62,19 +85,30 @@ export function insertResidentApplicationStatement(
 		organizationId: string;
 		userId: string;
 		requestedPropertyId: string | null;
+		details?: ApplicationDetailsInput;
 	},
 ): D1PreparedStatement {
+	const details = input.details ?? {};
 	return db
 		.prepare(
 			`INSERT INTO resident_applications (
-				id, organization_id, user_id, requested_property_id, status
-			) VALUES (?, ?, ?, ?, 'pending')`,
+				id, organization_id, user_id, requested_property_id, status,
+				phone, desired_move_in_date, preferred_sharing, occupation,
+				emergency_contact_name, emergency_contact_phone, notes
+			) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?)`,
 		)
 		.bind(
 			input.id,
 			input.organizationId,
 			input.userId,
 			input.requestedPropertyId,
+			details.phone ?? null,
+			details.desiredMoveInDate ?? null,
+			details.preferredSharing ?? null,
+			details.occupation ?? null,
+			details.emergencyContactName ?? null,
+			details.emergencyContactPhone ?? null,
+			details.notes ?? null,
 		);
 }
 
@@ -123,6 +157,23 @@ export async function listApplicationsForUser(
 			ORDER BY ra.submitted_at DESC, ra.id ASC`,
 		)
 		.bind(organizationId, userId)
+		.all<ResidentApplicationDetailRow>();
+	return result.results;
+}
+
+/** Every application one user has submitted, across organizations (newest first). */
+export async function listApplicationsForUserAcrossOrganizations(
+	db: D1Database,
+	userId: string,
+): Promise<ResidentApplicationDetailRow[]> {
+	const result = await db
+		.prepare(
+			`${APPLICATION_DETAIL_SELECT}
+			WHERE ra.user_id = ?
+			ORDER BY ra.submitted_at DESC, ra.id ASC
+			LIMIT 50`,
+		)
+		.bind(userId)
 		.all<ResidentApplicationDetailRow>();
 	return result.results;
 }
@@ -195,4 +246,21 @@ export function rejectApplicationStatement(
 			input.applicationId,
 			input.organizationId,
 		);
+}
+
+/** The applicant withdraws their own pending application. Check `meta.changes > 0`. */
+export function withdrawApplicationStatement(
+	db: D1Database,
+	input: { organizationId: string; applicationId: string; userId: string; withdrawnAt: string },
+): D1PreparedStatement {
+	return db
+		.prepare(
+			`UPDATE resident_applications
+			SET status = 'withdrawn', reviewed_at = ?1
+			WHERE id = ?2
+				AND organization_id = ?3
+				AND user_id = ?4
+				AND status = 'pending'`,
+		)
+		.bind(input.withdrawnAt, input.applicationId, input.organizationId, input.userId);
 }

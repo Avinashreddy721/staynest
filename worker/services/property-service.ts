@@ -18,6 +18,7 @@ import {
 	type PropertyRow,
 } from "../repositories/property-repository.ts";
 import { assertCanManageInventory, type ActiveMembership } from "./authorization-service.ts";
+import { assertCanAddProperty } from "./subscription-service.ts";
 
 export function toPropertyResponse(row: PropertyRow): PropertyResponse {
 	return {
@@ -105,6 +106,7 @@ export async function createProperty(
 	input: PropertyCreateInput,
 ): Promise<PropertyResponse> {
 	assertCanManageInventory(membership);
+	await assertCanAddProperty(db, membership.organizationId);
 
 	const id = crypto.randomUUID();
 	try {

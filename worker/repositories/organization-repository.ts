@@ -184,6 +184,23 @@ export async function countOrganizations(db: D1Database): Promise<number> {
 	return row?.count ?? 0;
 }
 
+export async function organizationSlugExists(db: D1Database, slug: string): Promise<boolean> {
+	const row = await db
+		.prepare("SELECT 1 AS found FROM organizations WHERE slug = ?")
+		.bind(slug)
+		.first<{ found: number }>();
+	return Boolean(row);
+}
+
+export function insertOrganizationStatement(
+	db: D1Database,
+	input: { id: string; name: string; slug: string },
+): D1PreparedStatement {
+	return db
+		.prepare("INSERT INTO organizations (id, name, slug) VALUES (?, ?, ?)")
+		.bind(input.id, input.name, input.slug);
+}
+
 /** Inserts the organization only while the table is empty (bootstrap race guard). */
 export function insertOrganizationIfNoneExistStatement(
 	db: D1Database,

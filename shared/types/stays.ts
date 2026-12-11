@@ -4,6 +4,7 @@ export type StayResponse = {
 	id: string;
 	organizationId: string;
 	residentProfileId: string;
+	residentUserId: string;
 	residentName: string;
 	residentEmail: string;
 	propertyId: string;

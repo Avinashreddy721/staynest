@@ -28,6 +28,8 @@ export function toRoomResponse(row: RoomRow): RoomResponse {
 		floorLabel: row.floor_label,
 		accommodationGender: row.accommodation_gender,
 		status: row.status,
+		monthlyRentMinor: row.monthly_rent_minor,
+		securityDepositMinor: row.security_deposit_minor,
 		bedCount: row.bed_count,
 		availableBedCount: row.available_bed_count,
 		createdAt: row.created_at,
@@ -42,6 +44,9 @@ export type RoomCreateInput = {
 	/** Optional for single-gender properties; required for segregated properties. */
 	accommodationGender?: "men" | "women";
 	status?: "active" | "maintenance" | "inactive";
+	/** Monthly rent in minor units (paise). Null/omitted means not priced yet. */
+	monthlyRentMinor?: number | null;
+	securityDepositMinor?: number | null;
 };
 
 export type RoomUpdateInput = Partial<RoomCreateInput>;
@@ -130,6 +135,8 @@ export async function createRoom(
 			floorLabel: blankToNull(input.floorLabel) ?? null,
 			accommodationGender: gender,
 			status: input.status ?? "active",
+			monthlyRentMinor: input.monthlyRentMinor ?? null,
+			securityDepositMinor: input.securityDepositMinor ?? null,
 		}).run();
 	} catch (error) {
 		mapWriteError(error);
@@ -153,6 +160,8 @@ export async function updateRoom(
 		floorLabel: blankToNull(input.floorLabel),
 		accommodationGender: input.accommodationGender,
 		status: input.status,
+		monthlyRentMinor: input.monthlyRentMinor,
+		securityDepositMinor: input.securityDepositMinor,
 	};
 
 	try {

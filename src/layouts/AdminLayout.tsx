@@ -10,6 +10,7 @@ export function AdminLayout() {
 		{ to: "/admin/properties", label: "Properties", icon: icons.building },
 		{ to: "/admin/residents", label: "Residents", icon: icons.users },
 		{ to: "/admin/stays", label: "Stays", icon: icons.bed },
+		{ to: "/admin/payments", label: "Payments", icon: icons.wallet },
 		...(isManager
 			? [{ to: "/admin/organization", label: "Organization", icon: icons.settings } satisfies NavItem]
 			: []),

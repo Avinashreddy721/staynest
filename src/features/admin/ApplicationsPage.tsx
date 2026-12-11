@@ -5,7 +5,6 @@ import {
 	Alert,
 	Badge,
 	Button,
-	ConfirmDialog,
 	EmptyState,
 	ErrorState,
 	LoadingBlock,
@@ -14,13 +13,52 @@ import {
 	SelectField,
 	StatusBadge,
 	TextAreaField,
+	TextField,
 } from "../../components/ui/index.tsx";
 import { errorMessage } from "../../lib/api.ts";
-import { formatDateTime } from "../../lib/format.ts";
-import { residentApi } from "../../lib/services.ts";
+import { formatDate, formatDateTime, todayInputValue } from "../../lib/format.ts";
+import { inventoryApi, residentApi } from "../../lib/services.ts";
 import { useResource } from "../../lib/useResource.ts";
+import { useRealtimeRefresh } from "../../realtime/useRealtime.ts";
 
 const PAGE_SIZE = 25;
+
+function ApplicantDetails({ application }: { application: ResidentApplicationResponse }) {
+	const rows: Array<[string, string | null]> = [
+		["Phone", application.phone ?? application.applicantPhone],
+		["Wants to move in", application.desiredMoveInDate ? formatDate(application.desiredMoveInDate) : null],
+		[
+			"Sharing",
+			application.preferredSharing === null
+				? null
+				: application.preferredSharing === 1
+					? "Single room"
+					: `${application.preferredSharing} per room`,
+		],
+		["Student / working at", application.occupation],
+		[
+			"Emergency contact",
+			application.emergencyContactName
+				? `${application.emergencyContactName}${application.emergencyContactPhone ? ` · ${application.emergencyContactPhone}` : ""}`
+				: null,
+		],
+		["Notes", application.notes],
+	];
+	const filled = rows.filter(([, value]) => value);
+	if (filled.length === 0) {
+		return null;
+	}
+	return (
+		<dl className="mt-3 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+			{filled.map(([label, value]) => (
+				<div key={label}>
+					<dt className="text-xs font-semibold tracking-wide text-ink/45 uppercase">{label}</dt>
+					<dd className="font-medium break-words">{value}</dd>
+				</div>
+			))}
+		</dl>
+	);
+}
 
 export function ApplicationsPage() {
 	const organizationId = useOrganizationId();
@@ -38,12 +76,35 @@ export function ApplicationsPage() {
 		[organizationId, status, offset],
 	);
 
+	useRealtimeRefresh(reload, ["application."]);
+
 	const [approving, setApproving] = useState<ResidentApplicationResponse | null>(null);
 	const [rejecting, setRejecting] = useState<ResidentApplicationResponse | null>(null);
 	const [reason, setReason] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [dialogError, setDialogError] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
+	const [bedId, setBedId] = useState("");
+	const [startDate, setStartDate] = useState(todayInputValue());
+
+	const beds = useResource(
+		() =>
+			approving
+				? inventoryApi.searchBeds(organizationId, {
+						propertyId: approving.requestedPropertyId ?? undefined,
+						status: "available",
+						limit: 100,
+					})
+				: Promise.resolve(null),
+		[organizationId, approving?.id],
+	);
+
+	function startApproving(application: ResidentApplicationResponse) {
+		setDialogError(null);
+		setBedId("");
+		setStartDate(application.desiredMoveInDate ?? todayInputValue());
+		setApproving(application);
+	}
 
 	async function approve() {
 		if (!approving) {
@@ -52,8 +113,22 @@ export function ApplicationsPage() {
 		setBusy(true);
 		setDialogError(null);
 		try {
-			await residentApi.approveApplication(organizationId, approving.id);
-			setNotice(`${approving.applicantName} was approved and now has a resident profile.`);
+			const result = await residentApi.approveApplication(
+				organizationId,
+				approving.id,
+				bedId ? { bedId, startDate } : undefined,
+			);
+			setNotice(
+				result.reservationWarning
+					? `${approving.applicantName} was approved. ${result.reservationWarning}`
+					: result.stay
+						? `${approving.applicantName} was approved. Bed ${result.stay.bedLabel.toUpperCase()} in ${result.stay.roomName} is reserved${
+								result.charges.length > 0
+									? ` and ${result.charges.length} charge${result.charges.length === 1 ? "" : "s"} were created`
+									: ""
+							}.`
+						: `${approving.applicantName} was approved and now has a resident profile. Assign a bed from Stays when ready.`,
+			);
 			setApproving(null);
 			reload();
 		} catch (caught) {
@@ -157,6 +232,7 @@ export function ApplicationsPage() {
 												: "No property preference"}{" "}
 											· Submitted {formatDateTime(application.submittedAt)}
 										</p>
+										<ApplicantDetails application={application} />
 										{application.reviewedAt ? (
 											<p className="mt-1 text-xs text-ink/55">
 												Reviewed {formatDateTime(application.reviewedAt)}
@@ -167,13 +243,7 @@ export function ApplicationsPage() {
 									</div>
 									{isManager && application.status === "pending" ? (
 										<div className="flex gap-2">
-											<Button
-												onClick={() => {
-													setDialogError(null);
-													setApproving(application);
-												}}
-												size="sm"
-											>
+											<Button onClick={() => startApproving(application)} size="sm">
 												Approve
 											</Button>
 											<Button
@@ -213,21 +283,61 @@ export function ApplicationsPage() {
 				</>
 			) : null}
 
-			<ConfirmDialog
-				busy={busy}
-				confirmLabel="Approve application"
-				error={dialogError}
-				onCancel={() => setApproving(null)}
-				onConfirm={approve}
+			<Modal
+				footer={
+					<>
+						<Button disabled={busy} onClick={() => setApproving(null)} variant="secondary">
+							Cancel
+						</Button>
+						<Button loading={busy} onClick={approve}>
+							{bedId ? "Approve and reserve bed" : "Approve"}
+						</Button>
+					</>
+				}
+				onClose={busy ? () => undefined : () => setApproving(null)}
 				open={approving !== null}
 				title="Approve this application?"
-				tone="primary"
+				wide
 			>
-				<p>
-					<strong>{approving?.applicantName}</strong> ({approving?.applicantEmail}) will become a resident
-					of this organization and get access to the resident workspace.
-				</p>
-			</ConfirmDialog>
+				<div className="space-y-4 text-sm">
+					<p>
+						<strong>{approving?.applicantName}</strong> ({approving?.applicantEmail}) will become a resident
+						and get access to the resident workspace.
+					</p>
+					<div className="rounded-xl border border-line bg-mist/50 p-4">
+						<p className="font-semibold">Reserve a bed now (recommended)</p>
+						<p className="mt-0.5 text-xs text-ink/60">
+							The bed is held for them, and their security deposit and first month’s rent are created from the
+							room’s prices. You can also leave this empty and assign a bed later from Stays.
+						</p>
+						<div className="mt-3 grid gap-3 sm:grid-cols-2">
+							<SelectField
+								label={approving?.requestedPropertyName ? `Available beds · ${approving.requestedPropertyName}` : "Available beds"}
+								onChange={(event) => setBedId(event.target.value)}
+								value={bedId}
+							>
+								<option value="">Decide later</option>
+								{(beds.data?.items ?? []).map((bed) => (
+									<option key={bed.id} value={bed.id}>
+										{bed.propertyName} · {bed.roomName} · Bed {bed.label.toUpperCase()}
+									</option>
+								))}
+							</SelectField>
+							<TextField
+								disabled={!bedId}
+								label="Move-in date"
+								onChange={(event) => setStartDate(event.target.value)}
+								type="date"
+								value={startDate}
+							/>
+						</div>
+						{beds.data && beds.data.items.length === 0 ? (
+							<p className="mt-2 text-xs text-clay">No available beds{approving?.requestedPropertyName ? " in the requested hostel" : ""}.</p>
+						) : null}
+					</div>
+					{dialogError ? <Alert tone="error">{dialogError}</Alert> : null}
+				</div>
+			</Modal>
 
 			<Modal
 				footer={

@@ -13,6 +13,7 @@ import {
 } from "../repositories/bed-repository.ts";
 import { findRoom } from "../repositories/room-repository.ts";
 import { assertCanManageInventory, type ActiveMembership } from "./authorization-service.ts";
+import { assertCanAddBed } from "./subscription-service.ts";
 
 export function toBedResponse(row: BedRow): BedResponse {
 	return {
@@ -97,6 +98,7 @@ export async function createBed(
 	if (!room) {
 		throw new NotFoundError("Room not found");
 	}
+	await assertCanAddBed(db, membership.organizationId);
 
 	const id = crypto.randomUUID();
 	try {

@@ -2,7 +2,8 @@ import type { PublicOrganization } from "../../shared/types/organization.ts";
 import { Link } from "react-router";
 import { ButtonLink, Badge, EmptyState, ErrorState, LoadingBlock } from "../components/ui/index.tsx";
 import { genderLabel } from "../lib/format.ts";
-import { publicApi } from "../lib/services.ts";
+import { formatMoney } from "../lib/money.ts";
+import { publicApi, saasApi } from "../lib/services.ts";
 import { useResource } from "../lib/useResource.ts";
 
 const steps = [
@@ -26,6 +27,7 @@ export function LandingPage() {
 			<Hero />
 			<HowItWorks />
 			<Listings />
+			<Pricing />
 			<ForOperators />
 		</>
 	);
@@ -44,15 +46,23 @@ function Hero() {
 					</span>
 				</h1>
 				<p className="mt-7 max-w-xl text-base leading-7 text-white/80 sm:text-lg">
-					Applications, residents and room assignments for hostels and PGs, in one place your whole
-					team can trust.
+					Run one hostel or many. Applications, rooms, residents, cash and online payments, all updating live
+					for your whole team.
 				</p>
 				<div className="mt-9 flex flex-wrap gap-3">
-					<ButtonLink size="lg" to="/register" variant="light">
-						Apply for a bed
+					<ButtonLink size="lg" to="/signup" variant="light">
+						Start a free trial
 					</ButtonLink>
 					<ButtonLink
 						className="border border-white/35 text-white hover:bg-white/10 hover:text-white"
+						size="lg"
+						to="/register"
+						variant="ghost"
+					>
+						Apply for a bed
+					</ButtonLink>
+					<ButtonLink
+						className="text-white hover:bg-white/10 hover:text-white"
 						size="lg"
 						to="/login"
 						variant="ghost"
@@ -167,11 +177,60 @@ function OrganizationCard({ organization }: { organization: PublicOrganization }
 				<div className="text-ink/60">
 					{organization.contactPhone ?? organization.contactEmail ?? "Contact via application"}
 				</div>
-				<Link className="font-semibold text-sage hover:underline" to="/register">
+				<Link className="font-semibold text-sage hover:underline" to={`/register?org=${organization.slug}`}>
 					Apply here →
 				</Link>
 			</div>
 		</li>
+	);
+}
+
+function Pricing() {
+	const { data, error, loading, reload } = useResource(() => saasApi.plans(), []);
+
+	return (
+		<section className="bg-paper py-20 sm:py-24" id="pricing">
+			<div className="mx-auto max-w-7xl px-5 sm:px-8">
+				<p className="text-xs font-bold tracking-[0.2em] text-sage uppercase">For hostel owners</p>
+				<h2 className="mt-3 max-w-2xl font-display text-4xl font-semibold text-balance sm:text-5xl">
+					Simple plans that grow with your beds.
+				</h2>
+				<p className="mt-4 max-w-xl text-sm leading-6 text-ink/65">
+					Every plan starts with a 14-day free trial. Manage several hostels from one login, take cash and online
+					payments, and see everything live.
+				</p>
+
+				<div className="mt-10">
+					{loading && !data ? <LoadingBlock label="Loading plans" /> : null}
+					{error && !data ? <ErrorState error={error} onRetry={reload} /> : null}
+					{data ? (
+						<ul className="grid gap-5 md:grid-cols-3">
+							{data.items.map((plan) => (
+								<li className="flex flex-col rounded-2xl border border-line bg-card p-6" key={plan.id}>
+									<h3 className="font-display text-2xl font-semibold">{plan.name}</h3>
+									<p className="mt-3 font-display text-4xl font-semibold">
+										{formatMoney(plan.priceMinor, plan.currency)}
+										<span className="text-base font-medium text-ink/55"> / month</span>
+									</p>
+									{plan.description ? <p className="mt-2 text-sm text-ink/65">{plan.description}</p> : null}
+									<ul className="mt-5 space-y-2 text-sm">
+										<li>Up to <strong>{plan.maxProperties}</strong> hostel{plan.maxProperties === 1 ? "" : "s"}</li>
+										<li>Up to <strong>{plan.maxBeds}</strong> beds</li>
+										<li>Unlimited residents, staff and payments</li>
+									</ul>
+									<ButtonLink className="mt-auto" to="/signup" variant="secondary">
+										Start free trial
+									</ButtonLink>
+								</li>
+							))}
+						</ul>
+					) : null}
+				</div>
+				<p className="mt-6 text-xs text-ink/55">
+					After your trial, the StayNest team activates your plan once payment is received. Prices shown are in INR.
+				</p>
+			</div>
+		</section>
 	);
 }
 
@@ -187,15 +246,16 @@ function ForOperators() {
 				</div>
 				<div className="space-y-5 text-base leading-7 text-white/75">
 					<p>
-						Owners, admins and staff each get the right tools: approve applications, manage
-						properties, rooms and beds, and assign stays without ever double-booking a bed.
+						Owners, admins and staff each get the right tools: approve applications and reserve a bed in
+						one step, record cash, confirm UPI and bank payments, and watch it all update live without
+						ever double-booking a bed.
 					</p>
 					<p>
 						Residents see only their own profile, application and stay. Nothing else.
 					</p>
 					<div className="pt-2">
-						<ButtonLink to="/login" variant="light">
-							Open the workspace
+						<ButtonLink to="/signup" variant="light">
+							Start your free trial
 						</ButtonLink>
 					</div>
 				</div>

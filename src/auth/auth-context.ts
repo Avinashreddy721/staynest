@@ -1,6 +1,6 @@
 import { createContext } from "react";
 import type { AuthUserResponse, MembershipSummary } from "../../shared/types/auth.ts";
-import type { RegisterInput } from "../lib/services.ts";
+import type { RegisterInput, SignupOrganizationInput } from "../lib/services.ts";
 
 export type AuthContextValue = {
 	status: "loading" | "ready";
@@ -17,6 +17,8 @@ export type AuthContextValue = {
 	login: (email: string, password: string) => Promise<AuthUserResponse>;
 	logout: () => Promise<void>;
 	register: (input: RegisterInput) => Promise<AuthUserResponse>;
+	/** Hostel owner signup: creates the account, a new organization, and a trial, and signs in. */
+	signupOrganization: (input: SignupOrganizationInput) => Promise<AuthUserResponse>;
 };
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

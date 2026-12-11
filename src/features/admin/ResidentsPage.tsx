@@ -20,6 +20,7 @@ import { errorMessage, fieldErrorsOf } from "../../lib/api.ts";
 import { emptyToNull, formatDate } from "../../lib/format.ts";
 import { residentApi, stayApi } from "../../lib/services.ts";
 import { useResource } from "../../lib/useResource.ts";
+import { useRealtimeRefresh } from "../../realtime/useRealtime.ts";
 import { hasErrors, validateMax, type Errors } from "../../lib/validation.ts";
 
 const PAGE_SIZE = 25;
@@ -42,6 +43,7 @@ export function ResidentsPage() {
 		() => residentApi.list(organizationId, { q: query || undefined, limit: PAGE_SIZE, offset }),
 		[organizationId, query, offset],
 	);
+	useRealtimeRefresh(reload, ["application.", "stay."]);
 
 	return (
 		<>

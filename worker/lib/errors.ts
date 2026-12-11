@@ -17,6 +17,14 @@ export class ValidationAppError extends AppError {
 	}
 }
 
+/** The organization's subscription does not allow this action (inactive or plan limit reached). */
+export class SubscriptionRequiredError extends AppError {
+	constructor(message: string) {
+		super(message, 402);
+		this.name = "SubscriptionRequiredError";
+	}
+}
+
 export class UnauthorizedError extends AppError {
 	constructor(message = "Unauthorized") {
 		super(message, 401);

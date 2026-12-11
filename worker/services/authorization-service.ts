@@ -114,6 +114,19 @@ export function canViewResidents(membership: ActiveMembership): boolean {
 	return STAFF_ROLES.includes(membership.role);
 }
 
+/**
+ * Payments: owner/admin/staff create charges and record cash/UPI collected at
+ * the desk or confirm what a resident submitted. Only owner/admin may void a
+ * charge or generate monthly rent in bulk. Residents only touch their own rows.
+ */
+export function assertCanManagePayments(membership: ActiveMembership): void {
+	requireRoles(membership, STAFF_ROLES);
+}
+
+export function assertCanVoidPayments(membership: ActiveMembership): void {
+	requireRoles(membership, ORG_MANAGER_ROLES);
+}
+
 export function assertCanManageOrg(membership: ActiveMembership): void {
 	requireRoles(membership, ORG_MANAGER_ROLES);
 }

@@ -1,26 +1,42 @@
 import { nowIso } from "../lib/crypto.ts";
-import { ConflictError, NotFoundError, ValidationAppError } from "../lib/errors.ts";
+import { isValidIsoDate, todayIsoDate } from "../lib/dates.ts";
+import { AppError, ConflictError, NotFoundError, ValidationAppError } from "../lib/errors.ts";
 import { blankToNull, changesOf, isUniqueViolation } from "../lib/sql.ts";
 import type {
+	ApplicationDetails,
 	ApplicationStatus,
 	ApproveApplicationResponse,
 	MyApplicationListResponse,
 	MyApplicationResponse,
 	RejectApplicationResponse,
+	WithdrawApplicationResponse,
 	ResidentApplicationListResponse,
 	ResidentApplicationResponse,
 } from "../../shared/types/residents.ts";
+import type { PaymentResponse } from "../../shared/types/payments.ts";
+import type { StayResponse } from "../../shared/types/stays.ts";
 import {
+	findMembershipByOrganizationAndUser as findMembership,
 	insertResidentMembershipForApprovalStatement,
 } from "../repositories/membership-repository.ts";
 import {
 	approveApplicationStatement,
 	findApplication,
+	insertResidentApplicationStatement,
+	listApplicationsForUserAcrossOrganizations,
+	withdrawApplicationStatement,
+	type ApplicationDetailsInput,
 	listApplications as listApplicationRows,
 	listApplicationsForUser,
 	rejectApplicationStatement,
 	type ResidentApplicationDetailRow,
 } from "../repositories/resident-application-repository.ts";
+import {
+	findOrganizationById,
+	propertyBelongsToOrganization,
+} from "../repositories/organization-repository.ts";
+import { createInitialChargesForStay } from "./payment-service.ts";
+import { createStay } from "./stay-service.ts";
 import {
 	findResidentProfileByUser,
 	insertResidentProfileForApprovalStatement,
@@ -50,13 +66,28 @@ function toApplicationResponse(row: ResidentApplicationDetailRow): ResidentAppli
 		reviewedByName: row.reviewed_by_name,
 		reviewedAt: row.reviewed_at,
 		rejectionReason: row.rejection_reason,
+		...toDetails(row),
 	};
 }
 
-function toMyApplicationResponse(row: ResidentApplicationDetailRow): MyApplicationResponse {
+function toDetails(row: ResidentApplicationDetailRow): ApplicationDetails {
+	return {
+		phone: row.phone,
+		desiredMoveInDate: row.desired_move_in_date,
+		preferredSharing: row.preferred_sharing,
+		occupation: row.occupation,
+		emergencyContactName: row.emergency_contact_name,
+		emergencyContactPhone: row.emergency_contact_phone,
+		notes: row.notes,
+	};
+}
+
+export function toMyApplicationResponse(row: ResidentApplicationDetailRow): MyApplicationResponse {
 	return {
 		id: row.id,
 		organizationId: row.organization_id,
+		organizationName: row.organization_name,
+		...toDetails(row),
 		requestedPropertyId: row.requested_property_id,
 		requestedPropertyName: row.requested_property_name,
 		status: row.status,
@@ -150,15 +181,28 @@ function throwForUnreviewable(
  * of statement 1 is checked for `changes > 0`; a UNIQUE violation (membership
  * already exists) aborts and rolls back the whole batch.
  */
+export type ApproveOptions = {
+	/** Reserve this bed for the new resident (planned stay + charges). */
+	bedId?: string | null;
+	/** YYYY-MM-DD. Defaults to the applicant's desired move-in date, then today. */
+	startDate?: string | null;
+};
+
 export async function approveResidentApplication(
 	db: D1Database,
 	membership: ActiveMembership,
 	applicationId: string,
+	options: ApproveOptions = {},
 ): Promise<ApproveApplicationResponse> {
 	assertCanReviewApplications(membership);
 	const existing = await requireApplication(db, membership.organizationId, applicationId);
 	if (existing.status !== "pending") {
 		throwForUnreviewable(existing, "approve");
+	}
+
+	const startDate = options.startDate ?? existing.desired_move_in_date ?? todayIsoDate();
+	if (options.bedId && !isValidIsoDate(startDate)) {
+		throw new ValidationAppError("startDate must be a valid YYYY-MM-DD date");
 	}
 
 	const reviewedAt = nowIso();
@@ -200,11 +244,149 @@ export async function approveResidentApplication(
 		throw new Error("resident profile missing after approval");
 	}
 
+	// The approval is committed. Placing the resident in a bed is a follow-up
+	// that may fail (bed taken meanwhile); that must not undo the approval, so
+	// report it as a warning for the manager to resolve.
+	let stay: StayResponse | null = null;
+	let charges: PaymentResponse[] = [];
+	let reservationWarning: string | null = null;
+	if (options.bedId) {
+		try {
+			stay = await createStay(db, membership, {
+				residentProfileId: profile.id,
+				bedId: options.bedId,
+				startDate,
+				status: "planned",
+				reserveBed: true,
+			});
+			charges = await createInitialChargesForStay(db, membership, stay);
+		} catch (error) {
+			if (!(error instanceof AppError)) {
+				throw error;
+			}
+			reservationWarning = `Approved, but the bed could not be reserved: ${error.message}`;
+		}
+	}
+
 	return {
 		message: "Application approved",
 		application: toApplicationResponse(application),
 		residentProfileId: profile.id,
+		stay,
+		charges,
+		reservationWarning,
 	};
+}
+
+export type SubmitApplicationInput = ApplicationDetailsInput & {
+	requestedPropertyId?: string | null;
+};
+
+/**
+ * Any signed-in user applies to an organization (a second hostel business, or
+ * another property of the same one) without creating another account.
+ */
+export async function submitResidentApplication(
+	db: D1Database,
+	user: UserRow | null,
+	organizationId: string,
+	input: SubmitApplicationInput,
+): Promise<{ response: WithdrawApplicationResponse; applicantName: string }> {
+	const authenticated = requireAuthenticatedUser(user);
+
+	const organization = await findOrganizationById(db, organizationId);
+	if (!organization || organization.status !== "active") {
+		throw new ValidationAppError("Organization is not available");
+	}
+	if (input.requestedPropertyId) {
+		const belongs = await propertyBelongsToOrganization(
+			db,
+			organizationId,
+			input.requestedPropertyId,
+		);
+		if (!belongs) {
+			throw new ValidationAppError("Property does not belong to the organization");
+		}
+	}
+
+	const existingMembership = await findMembership(db, organizationId, authenticated.id);
+	if (existingMembership) {
+		throw new ConflictError("You already have a role in this organization");
+	}
+
+	const { requestedPropertyId, ...details } = input;
+	const applicationId = crypto.randomUUID();
+	try {
+		await db.batch([
+			insertResidentApplicationStatement(db, {
+				id: applicationId,
+				organizationId,
+				userId: authenticated.id,
+				requestedPropertyId: requestedPropertyId ?? null,
+				details,
+			}),
+		]);
+	} catch (error) {
+		if (isUniqueViolation(error)) {
+			throw new ConflictError("You already have a pending application here");
+		}
+		throw error;
+	}
+
+	const row = await requireApplication(db, organizationId, applicationId);
+	return {
+		response: {
+			message: "Application submitted",
+			application: toMyApplicationResponse(row),
+		},
+		applicantName: authenticated.full_name,
+	};
+}
+
+/** The applicant withdraws their own pending application. */
+export async function withdrawMyApplication(
+	db: D1Database,
+	user: UserRow | null,
+	organizationId: string,
+	applicationId: string,
+): Promise<WithdrawApplicationResponse> {
+	const authenticated = requireAuthenticatedUser(user);
+	const existing = await findApplication(db, organizationId, applicationId);
+	if (!existing || existing.user_id !== authenticated.id) {
+		throw new NotFoundError("Application not found");
+	}
+	if (existing.status !== "pending") {
+		throw new ConflictError(`Application is already ${existing.status}`);
+	}
+
+	const results = await db.batch([
+		withdrawApplicationStatement(db, {
+			organizationId,
+			applicationId,
+			userId: authenticated.id,
+			withdrawnAt: nowIso(),
+		}),
+	]);
+	if (changesOf(results[0]) === 0) {
+		throw new ConflictError("Application changed. Reload and try again");
+	}
+
+	return {
+		message: "Application withdrawn",
+		application: toMyApplicationResponse(
+			await requireApplication(db, organizationId, applicationId),
+		),
+	};
+}
+
+/** Every application the caller has made, across organizations. */
+export async function listMyApplicationsAcrossOrganizations(
+	db: D1Database,
+	user: UserRow | null,
+): Promise<MyApplicationListResponse> {
+	const authenticated = requireAuthenticatedUser(user);
+	const rows = await listApplicationsForUserAcrossOrganizations(db, authenticated.id);
+	return { items: rows.map(toMyApplicationResponse) };
 }
 
 /** owner/admin only. Does not require the applicant to have verified their email. */

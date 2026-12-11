@@ -24,6 +24,8 @@ import {
 	listStaysForUser,
 	markBedAvailableAfterCompletionStatement,
 	markBedOccupiedForStayStatement,
+	releaseBedAfterCancelStatement,
+	reserveBedForPlannedStayStatement,
 	type StayRow,
 } from "../repositories/stay-repository.ts";
 import { assertCanAssignStays, type ActiveMembership } from "./authorization-service.ts";
@@ -33,6 +35,7 @@ export function toStayResponse(row: StayRow): StayResponse {
 		id: row.id,
 		organizationId: row.organization_id,
 		residentProfileId: row.resident_profile_id,
+		residentUserId: row.resident_user_id,
 		residentName: row.resident_name,
 		residentEmail: row.resident_email,
 		propertyId: row.property_id,
@@ -160,6 +163,11 @@ export type StayCreateInput = {
 	startDate: string;
 	/** `active` assigns the bed now; `planned` records a future stay without touching the bed. */
 	status?: "planned" | "active";
+	/**
+	 * For `planned` stays only: also mark the bed `reserved` so nobody else is
+	 * offered it. Used when an application is approved with a bed.
+	 */
+	reserveBed?: boolean;
 };
 
 /**
@@ -196,6 +204,8 @@ export async function createStay(
 	];
 	if (status === "active") {
 		statements.push(markBedOccupiedForStayStatement(db, { organizationId, stayId }));
+	} else if (input.reserveBed) {
+		statements.push(reserveBedForPlannedStayStatement(db, { organizationId, stayId }));
 	}
 
 	let results: D1Result[];
@@ -308,7 +318,10 @@ export async function cancelStay(
 		);
 	}
 
-	const results = await db.batch([cancelPlannedStayStatement(db, { organizationId, stayId })]);
+	const results = await db.batch([
+		cancelPlannedStayStatement(db, { organizationId, stayId }),
+		releaseBedAfterCancelStatement(db, { organizationId, stayId }),
+	]);
 	if (changesOf(results[0]) === 0) {
 		const latest = await requireStay(db, organizationId, stayId);
 		throw new ConflictError(`Only planned stays can be cancelled (stay is ${latest.status})`);

@@ -9,6 +9,8 @@ export type RoomRow = {
 	floor_label: string | null;
 	accommodation_gender: "men" | "women";
 	status: "active" | "maintenance" | "inactive";
+	monthly_rent_minor: number | null;
+	security_deposit_minor: number | null;
 	bed_count: number;
 	available_bed_count: number;
 	created_at: string;
@@ -21,6 +23,8 @@ export type RoomPatch = {
 	floorLabel?: string | null;
 	accommodationGender?: "men" | "women";
 	status?: "active" | "maintenance" | "inactive";
+	monthlyRentMinor?: number | null;
+	securityDepositMinor?: number | null;
 };
 
 const ROOM_PATCH_COLUMNS = {
@@ -29,11 +33,14 @@ const ROOM_PATCH_COLUMNS = {
 	floorLabel: "floor_label",
 	accommodationGender: "accommodation_gender",
 	status: "status",
+	monthlyRentMinor: "monthly_rent_minor",
+	securityDepositMinor: "security_deposit_minor",
 } as const;
 
 const ROOM_SELECT = `SELECT
 	r.id, r.organization_id, r.property_id, r.name, r.code, r.floor_label,
-	r.accommodation_gender, r.status, r.created_at, r.updated_at,
+	r.accommodation_gender, r.status, r.monthly_rent_minor, r.security_deposit_minor,
+	r.created_at, r.updated_at,
 	(
 		SELECT COUNT(*) FROM beds b
 		WHERE b.organization_id = r.organization_id AND b.room_id = r.id
@@ -87,14 +94,16 @@ export function insertRoomStatement(
 		floorLabel: string | null;
 		accommodationGender: "men" | "women";
 		status: "active" | "maintenance" | "inactive";
+		monthlyRentMinor: number | null;
+		securityDepositMinor: number | null;
 	},
 ): D1PreparedStatement {
 	return db
 		.prepare(
 			`INSERT INTO rooms (
 				id, organization_id, property_id, name, code, floor_label,
-				accommodation_gender, status
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+				accommodation_gender, status, monthly_rent_minor, security_deposit_minor
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		)
 		.bind(
 			input.id,
@@ -105,6 +114,8 @@ export function insertRoomStatement(
 			input.floorLabel,
 			input.accommodationGender,
 			input.status,
+			input.monthlyRentMinor,
+			input.securityDepositMinor,
 		);
 }
 

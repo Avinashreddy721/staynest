@@ -3,6 +3,7 @@ import {
 	PASSWORD_MAX_LENGTH,
 	PASSWORD_MIN_LENGTH,
 } from "../config/auth.ts";
+import { applicationDetailsBodyShape } from "./resident-applications.ts";
 
 const messageSchema = z
 	.object({
@@ -44,6 +45,7 @@ export const registerBodySchema = z
 		confirmPassword: passwordSchema,
 		organizationId: z.string().uuid(),
 		requestedPropertyId: z.string().uuid().optional().nullable(),
+		...applicationDetailsBodyShape,
 	})
 	.superRefine((value, ctx) => {
 		if (value.password !== value.confirmPassword) {

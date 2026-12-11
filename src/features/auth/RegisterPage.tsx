@@ -1,6 +1,14 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "../../auth/useAuth.ts";
+import {
+	ApplicationDetailsFields,
+	detailsToInput,
+	emptyApplicationDetails,
+	HostelPicker,
+	validateApplicationDetails,
+	type ApplicationDetailsForm,
+} from "../../components/ApplicationFields.tsx";
 import { Alert, Button, LoadingBlock, TextField } from "../../components/ui/index.tsx";
 import { errorMessage, fieldErrorsOf } from "../../lib/api.ts";
 import { publicApi } from "../../lib/services.ts";
@@ -19,6 +27,12 @@ export function RegisterPage() {
 	const { register } = useAuth();
 	const navigate = useNavigate();
 	const organizations = useResource(() => publicApi.organizations(50), []);
+	const [searchParams] = useSearchParams();
+	const wantedSlug = searchParams.get("org");
+	const [pickedOrganizationId, setPickedOrganizationId] = useState("");
+	const [propertyId, setPropertyId] = useState(searchParams.get("property") ?? "");
+	const [details, setDetails] = useState<ApplicationDetailsForm>(emptyApplicationDetails);
+	const [detailErrors, setDetailErrors] = useState<Errors<keyof ApplicationDetailsForm>>({});
 
 	const [fullName, setFullName] = useState("");
 	const [email, setEmail] = useState("");
@@ -29,9 +43,9 @@ export function RegisterPage() {
 	const [submitting, setSubmitting] = useState(false);
 
 	const items = organizations.data?.items ?? [];
-	// Single-PG MVP: apply to the first (only) public organization automatically.
-	const organizationId = items[0]?.id ?? "";
-	const organizationName = items[0]?.name;
+	// ?org=<slug> (from a hostel's own page or listing) preselects the business.
+	const preselected = items.find((item) => item.slug === wantedSlug)?.id;
+	const organizationId = pickedOrganizationId || preselected || items[0]?.id || "";
 
 	async function handleSubmit(event: FormEvent) {
 		event.preventDefault();
@@ -48,8 +62,10 @@ export function RegisterPage() {
 			}
 		}
 		setErrors(next);
+		const nextDetailErrors = validateApplicationDetails(details);
+		setDetailErrors(nextDetailErrors);
 		setFormError(null);
-		if (hasErrors(next)) {
+		if (hasErrors(next) || hasErrors(nextDetailErrors)) {
 			return;
 		}
 		if (!organizationId) {
@@ -65,7 +81,8 @@ export function RegisterPage() {
 				password,
 				confirmPassword,
 				organizationId,
-				requestedPropertyId: null,
+				requestedPropertyId: propertyId || null,
+				...detailsToInput(details),
 			});
 			navigate(`/verify-email?email=${encodeURIComponent(email.trim())}`, {
 				replace: true,
@@ -115,11 +132,13 @@ export function RegisterPage() {
 			{organizations.data && organizationId ? (
 				<form className="mt-8 space-y-5" noValidate onSubmit={handleSubmit}>
 					{formError ? <Alert tone="error">{formError}</Alert> : null}
-					{organizationName ? (
-						<p className="rounded-2xl border border-line bg-mist/60 px-4 py-3 text-sm text-ink/75">
-							Applying to <span className="font-semibold text-ink">{organizationName}</span>
-						</p>
-					) : null}
+					<HostelPicker
+						onOrganizationChange={setPickedOrganizationId}
+						onPropertyChange={setPropertyId}
+						organizationId={organizationId}
+						organizations={items}
+						propertyId={propertyId}
+					/>
 
 					<TextField
 						autoComplete="name"
@@ -159,6 +178,11 @@ export function RegisterPage() {
 						type="password"
 						value={confirmPassword}
 					/>
+
+					<fieldset className="space-y-4 border-t border-line pt-5">
+						<legend className="pr-3 text-sm font-semibold text-ink/70">About your stay (optional)</legend>
+						<ApplicationDetailsFields errors={detailErrors} onChange={setDetails} value={details} />
+					</fieldset>
 
 					<Button className="w-full" loading={submitting} size="lg" type="submit">
 						Create account and apply

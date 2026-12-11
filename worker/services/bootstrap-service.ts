@@ -8,6 +8,7 @@ import {
 	countOrganizations,
 	insertOrganizationIfNoneExistStatement,
 } from "../repositories/organization-repository.ts";
+import { insertSubscriptionStatement } from "../repositories/subscription-repository.ts";
 import { insertVerifiedUserForOrganizationStatement } from "../repositories/user-repository.ts";
 import { hashPassword } from "./password-service.ts";
 
@@ -97,6 +98,15 @@ export async function createFirstOwner(
 				organizationId,
 				userId,
 				role: "owner",
+			}),
+			// The operator's own organization is not metered.
+			insertSubscriptionStatement(ctx.db, {
+				organizationId,
+				planId: "scale",
+				status: "active",
+				trialEndsAt: null,
+				currentPeriodStart: verifiedAt,
+				currentPeriodEnd: null,
 			}),
 		]);
 	} catch (error) {

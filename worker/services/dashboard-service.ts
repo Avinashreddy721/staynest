@@ -1,3 +1,4 @@
+import { toMyApplicationResponse } from "./resident-application-service.ts";
 import { intToBool } from "../lib/sql.ts";
 import type {
 	AdminDashboardResponse,
@@ -70,18 +71,7 @@ export async function getResidentDashboard(
 	return {
 		organizationId,
 		profile: profile ? toResidentProfileResponse(profile) : null,
-		latestApplication: latest
-			? {
-					id: latest.id,
-					organizationId: latest.organization_id,
-					requestedPropertyId: latest.requested_property_id,
-					requestedPropertyName: latest.requested_property_name,
-					status: latest.status,
-					submittedAt: latest.submitted_at,
-					reviewedAt: latest.reviewed_at,
-					rejectionReason: latest.rejection_reason,
-				}
-			: null,
+		latestApplication: latest ? toMyApplicationResponse(latest) : null,
 		activeStay: activeStay ? toStayResponse(activeStay) : null,
 		nextPlannedStay: nextPlannedStay ? toStayResponse(nextPlannedStay) : null,
 		property: property

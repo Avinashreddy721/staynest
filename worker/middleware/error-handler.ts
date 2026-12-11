@@ -4,7 +4,7 @@ import { AppError } from "../lib/errors.ts";
 
 export const handleError: ErrorHandler = (error, c) => {
 	if (error instanceof AppError) {
-		const status = error.status as 400 | 401 | 403 | 404 | 409 | 429 | 503;
+		const status = error.status as 400 | 401 | 402 | 403 | 404 | 409 | 429 | 503;
 		return c.json({ message: error.message }, status);
 	}
 

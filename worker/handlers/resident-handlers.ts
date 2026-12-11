@@ -1,9 +1,12 @@
 import {
 	approveResidentApplicationRoute,
 	getResidentApplicationRoute,
+	listMyApplicationsAcrossRoute,
 	listMyApplicationsRoute,
 	listResidentApplicationsRoute,
 	rejectResidentApplicationRoute,
+	submitResidentApplicationRoute,
+	withdrawResidentApplicationRoute,
 } from "../routes/resident-applications.ts";
 import {
 	getMyResidentProfileRoute,
@@ -27,8 +30,11 @@ import {
 	approveResidentApplication,
 	getResidentApplication,
 	listMyApplications,
+	listMyApplicationsAcrossOrganizations,
 	listResidentApplications,
 	rejectResidentApplication,
+	submitResidentApplication,
+	withdrawMyApplication,
 } from "../services/resident-application-service.ts";
 import {
 	getMyResidentProfile,
@@ -46,7 +52,29 @@ import {
 	listMyStays,
 	listStays,
 } from "../services/stay-service.ts";
+import { emitRealtime, type RealtimeEmit } from "../services/realtime-service.ts";
+import type { StayResponse } from "../../shared/types/stays.ts";
 import type { AppOpenApi } from "../types/app.ts";
+
+function stayEvents(stay: StayResponse, message: string, userId?: string | null): RealtimeEmit[] {
+	const events: RealtimeEmit[] = [
+		{
+			channel: { kind: "org", organizationId: stay.organizationId },
+			type: "stay.changed",
+			entityId: stay.id,
+			message,
+		},
+		{
+			channel: { kind: "org", organizationId: stay.organizationId },
+			type: "inventory.changed",
+			entityId: stay.bedId,
+		},
+	];
+	if (userId) {
+		events.push({ channel: { kind: "user", userId }, type: "stay.changed", entityId: stay.id, message });
+	}
+	return events;
+}
 
 export function mountResidentRoutes(app: AppOpenApi): void {
 	// Optional JSON bodies: tolerate `Content-Type: application/json` with an empty body.
@@ -55,6 +83,7 @@ export function mountResidentRoutes(app: AppOpenApi): void {
 		optionalJsonBody,
 	);
 	app.use("/api/organizations/:organizationId/stays/:stayId/complete", optionalJsonBody);
+	app.use("/api/organizations/:organizationId/resident-applications/:applicationId/approve", optionalJsonBody);
 
 	// ---- Resident applications ----
 	app.openapi(listResidentApplicationsRoute, async (c) => {
@@ -79,14 +108,99 @@ export function mountResidentRoutes(app: AppOpenApi): void {
 	app.openapi(approveResidentApplicationRoute, async (c) => {
 		const { organizationId, applicationId } = c.req.valid("param");
 		const membership = await requireOrganizationMembership(c.env.DB, c.get("authUser"), organizationId);
-		return c.json(await approveResidentApplication(c.env.DB, membership, applicationId), 200);
+		const body = c.req.valid("json") ?? {};
+		const result = await approveResidentApplication(c.env.DB, membership, applicationId, body);
+		const events: RealtimeEmit[] = [
+			{
+				channel: { kind: "user", userId: result.application.userId },
+				type: "application.approved",
+				entityId: result.application.id,
+				message: result.stay
+					? `Your application was approved. Bed ${result.stay.bedLabel} in ${result.stay.roomName} is reserved for you.`
+					: "Your application was approved. Welcome!",
+			},
+			{
+				channel: { kind: "org", organizationId },
+				type: "application.approved",
+				entityId: result.application.id,
+				message: `${result.application.applicantName} was approved`,
+			},
+		];
+		if (result.stay) {
+			events.push(...stayEvents(result.stay, "Bed reserved for a new resident", result.application.userId));
+		}
+		if (result.charges.length > 0) {
+			events.push(
+				{
+					channel: { kind: "user", userId: result.application.userId },
+					type: "payment.created",
+					message: "New charges are waiting on your Payments page",
+				},
+				{ channel: { kind: "org", organizationId }, type: "payment.created" },
+			);
+		}
+		await emitRealtime(c, events);
+		return c.json(result, 200);
 	});
 
 	app.openapi(rejectResidentApplicationRoute, async (c) => {
 		const { organizationId, applicationId } = c.req.valid("param");
 		const body = c.req.valid("json") ?? {};
 		const membership = await requireOrganizationMembership(c.env.DB, c.get("authUser"), organizationId);
-		return c.json(await rejectResidentApplication(c.env.DB, membership, applicationId, body), 200);
+		const result = await rejectResidentApplication(c.env.DB, membership, applicationId, body);
+		await emitRealtime(c, [
+			{
+				channel: { kind: "user", userId: result.application.userId },
+				type: "application.rejected",
+				entityId: result.application.id,
+				message: "Your application was not accepted",
+			},
+			{ channel: { kind: "org", organizationId }, type: "application.rejected", entityId: result.application.id },
+		]);
+		return c.json(result, 200);
+	});
+
+	app.openapi(submitResidentApplicationRoute, async (c) => {
+		const { organizationId } = c.req.valid("param");
+		const body = c.req.valid("json");
+		const { response, applicantName } = await submitResidentApplication(
+			c.env.DB,
+			c.get("authUser"),
+			organizationId,
+			body,
+		);
+		await emitRealtime(c, [
+			{
+				channel: { kind: "org", organizationId },
+				type: "application.submitted",
+				entityId: response.application.id,
+				message: `${applicantName} applied for a room`,
+			},
+		]);
+		return c.json(response, 201);
+	});
+
+	app.openapi(withdrawResidentApplicationRoute, async (c) => {
+		const { organizationId, applicationId } = c.req.valid("param");
+		const response = await withdrawMyApplication(
+			c.env.DB,
+			c.get("authUser"),
+			organizationId,
+			applicationId,
+		);
+		await emitRealtime(c, [
+			{
+				channel: { kind: "org", organizationId },
+				type: "application.withdrawn",
+				entityId: applicationId,
+				message: "An applicant withdrew their application",
+			},
+		]);
+		return c.json(response, 200);
+	});
+
+	app.openapi(listMyApplicationsAcrossRoute, async (c) => {
+		return c.json(await listMyApplicationsAcrossOrganizations(c.env.DB, c.get("authUser")), 200);
 	});
 
 	// ---- Residents ----
@@ -141,7 +255,9 @@ export function mountResidentRoutes(app: AppOpenApi): void {
 		const { organizationId } = c.req.valid("param");
 		const body = c.req.valid("json");
 		const membership = await requireOrganizationMembership(c.env.DB, c.get("authUser"), organizationId);
-		return c.json(await createStay(c.env.DB, membership, body), 201);
+		const stay = await createStay(c.env.DB, membership, body);
+		await emitRealtime(c, stayEvents(stay, "A stay was created for you", stay.residentUserId));
+		return c.json(stay, 201);
 	});
 
 	app.openapi(getStayRoute, async (c) => {
@@ -153,19 +269,25 @@ export function mountResidentRoutes(app: AppOpenApi): void {
 	app.openapi(activateStayRoute, async (c) => {
 		const { organizationId, stayId } = c.req.valid("param");
 		const membership = await requireOrganizationMembership(c.env.DB, c.get("authUser"), organizationId);
-		return c.json(await activateStay(c.env.DB, membership, stayId), 200);
+		const stay = await activateStay(c.env.DB, membership, stayId);
+		await emitRealtime(c, stayEvents(stay, `Your stay in ${stay.roomName} is now active`, stay.residentUserId));
+		return c.json(stay, 200);
 	});
 
 	app.openapi(completeStayRoute, async (c) => {
 		const { organizationId, stayId } = c.req.valid("param");
 		const body = c.req.valid("json") ?? {};
 		const membership = await requireOrganizationMembership(c.env.DB, c.get("authUser"), organizationId);
-		return c.json(await completeStay(c.env.DB, membership, stayId, body), 200);
+		const stay = await completeStay(c.env.DB, membership, stayId, body);
+		await emitRealtime(c, stayEvents(stay, "Your stay was marked completed", stay.residentUserId));
+		return c.json(stay, 200);
 	});
 
 	app.openapi(cancelStayRoute, async (c) => {
 		const { organizationId, stayId } = c.req.valid("param");
 		const membership = await requireOrganizationMembership(c.env.DB, c.get("authUser"), organizationId);
-		return c.json(await cancelStay(c.env.DB, membership, stayId), 200);
+		const stay = await cancelStay(c.env.DB, membership, stayId);
+		await emitRealtime(c, stayEvents(stay, "Your planned stay was cancelled", stay.residentUserId));
+		return c.json(stay, 200);
 	});
 }

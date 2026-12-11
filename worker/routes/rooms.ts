@@ -19,6 +19,8 @@ export const roomSchema = z
 		floorLabel: z.string().nullable(),
 		accommodationGender: z.enum(["men", "women"]),
 		status: z.enum(["active", "maintenance", "inactive"]),
+		monthlyRentMinor: z.number().int().nullable(),
+		securityDepositMinor: z.number().int().nullable(),
 		bedCount: z.number().int(),
 		availableBedCount: z.number().int(),
 		createdAt: z.string(),
@@ -48,6 +50,8 @@ const roomFields = z.object({
 	floorLabel: z.string().trim().max(32).nullable().optional(),
 	accommodationGender: z.enum(["men", "women"]).optional(),
 	status: z.enum(["active", "maintenance", "inactive"]).optional(),
+	monthlyRentMinor: z.number().int().min(0).max(100_000_000).nullable().optional(),
+	securityDepositMinor: z.number().int().min(0).max(100_000_000).nullable().optional(),
 });
 
 export const createRoomBodySchema = roomFields.openapi("CreateRoomRequest");

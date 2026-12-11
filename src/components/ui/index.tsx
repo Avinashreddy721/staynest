@@ -225,6 +225,12 @@ const STATUS_TONES: Record<string, BadgeTone> = {
 	withdrawn: "neutral",
 	out_of_service: "bad",
 	suspended: "bad",
+	paid: "good",
+	submitted: "info",
+	void: "neutral",
+	trialing: "info",
+	past_due: "warn",
+	expired: "bad",
 };
 
 export function StatusBadge({ status }: { status: string }) {

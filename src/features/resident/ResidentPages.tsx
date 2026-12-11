@@ -21,8 +21,10 @@ import {
 } from "../../components/ui/index.tsx";
 import { errorMessage, fieldErrorsOf } from "../../lib/api.ts";
 import { emptyToNull, formatDate } from "../../lib/format.ts";
-import { organizationApi, residentApi, stayApi } from "../../lib/services.ts";
+import { formatMoney } from "../../lib/money.ts";
+import { organizationApi, paymentApi, residentApi, stayApi } from "../../lib/services.ts";
 import { useResource } from "../../lib/useResource.ts";
+import { useRealtimeRefresh } from "../../realtime/useRealtime.ts";
 import { hasErrors, validateMax, type Errors } from "../../lib/validation.ts";
 
 function StayCard({ stay, highlight }: { stay: StayResponse; highlight?: boolean }) {
@@ -56,6 +58,16 @@ export function ResidentDashboardPage() {
 		() => organizationApi.residentDashboard(organizationId),
 		[organizationId],
 	);
+	const payments = useResource(() => paymentApi.mine(organizationId), [organizationId]);
+	useRealtimeRefresh(() => {
+		reload();
+		payments.reload();
+	}, ["application.", "stay.", "payment."]);
+	const dueItems = (payments.data?.items ?? []).filter(
+		(payment) => payment.status === "pending" || payment.status === "submitted",
+	);
+	const pendingItems = dueItems.filter((payment) => payment.status === "pending");
+	const dueTotal = pendingItems.reduce((sum, payment) => sum + payment.amountMinor, 0);
 
 	return (
 		<>
@@ -102,6 +114,24 @@ export function ResidentDashboardPage() {
 
 					<div className="space-y-6">
 						<Card>
+							<SectionTitle action={<Link className="text-sm font-semibold text-sage hover:underline" to="/resident/payments">View all</Link>}>
+								Payments
+							</SectionTitle>
+							{pendingItems.length > 0 ? (
+								<div className="space-y-1 text-sm">
+									<p className="font-display text-2xl font-semibold">{formatMoney(dueTotal)}</p>
+									<p className="text-ink/65">
+										due across {pendingItems.length} charge{pendingItems.length === 1 ? "" : "s"}
+										{pendingItems.some((payment) => payment.overdue) ? " (some overdue)" : ""}
+									</p>
+								</div>
+							) : dueItems.length > 0 ? (
+								<p className="text-sm text-ink/65">Waiting for the hostel to confirm your payment.</p>
+							) : (
+								<p className="text-sm text-ink/60">You’re all paid up.</p>
+							)}
+						</Card>
+						<Card>
 							<SectionTitle action={<Link className="text-sm font-semibold text-sage hover:underline" to="/resident/application">Details</Link>}>
 								Application
 							</SectionTitle>
@@ -140,6 +170,10 @@ export function ResidentStayPage() {
 	const organizationId = useOrganizationId();
 	const stays = useResource(() => stayApi.mine(organizationId), [organizationId]);
 	const dashboard = useResource(() => organizationApi.residentDashboard(organizationId), [organizationId]);
+	useRealtimeRefresh(() => {
+		stays.reload();
+		dashboard.reload();
+	}, ["stay."]);
 
 	const items = stays.data?.items ?? [];
 	const current = items.filter((stay) => stay.status === "active" || stay.status === "planned");
@@ -197,6 +231,7 @@ export function ResidentApplicationPage() {
 		() => residentApi.myApplications(organizationId),
 		[organizationId],
 	);
+	useRealtimeRefresh(reload, ["application."]);
 
 	return (
 		<>

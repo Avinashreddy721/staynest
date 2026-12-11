@@ -23,6 +23,7 @@ import {
 } from "../../components/ui/index.tsx";
 import { errorMessage, fieldErrorsOf } from "../../lib/api.ts";
 import { emptyToNull, genderLabel } from "../../lib/format.ts";
+import { formatMoney, minorToRupeesInput, rupeesToMinor } from "../../lib/money.ts";
 import { inventoryApi, type BedInput } from "../../lib/services.ts";
 import { useResource } from "../../lib/useResource.ts";
 import { hasErrors, validateMax, validateRequired, validateSlugCode, type Errors } from "../../lib/validation.ts";
@@ -203,6 +204,10 @@ function RoomCard({
 						<span className="font-mono text-xs">{room.code}</span>
 						{room.floorLabel ? ` · Floor ${room.floorLabel}` : ""} · {room.availableBedCount} of{" "}
 						{room.bedCount} beds free
+					</p>
+					<p className="mt-0.5 text-sm text-ink/60">
+						{room.monthlyRentMinor !== null ? `${formatMoney(room.monthlyRentMinor)} / month` : "Rent not set"}
+						{room.securityDepositMinor !== null ? ` · ${formatMoney(room.securityDepositMinor)} deposit` : ""}
 					</p>
 				</div>
 				<div className="flex flex-wrap gap-2">
@@ -469,7 +474,7 @@ function BedFormModal({
 	);
 }
 
-type RoomField = "name" | "code" | "floorLabel";
+type RoomField = "name" | "code" | "floorLabel" | "monthlyRent" | "securityDeposit";
 
 function RoomFormModal({
 	room,
@@ -488,6 +493,8 @@ function RoomFormModal({
 	const [floorLabel, setFloorLabel] = useState(room?.floorLabel ?? "");
 	const [gender, setGender] = useState<RoomGender>(room?.accommodationGender ?? "men");
 	const [status, setStatus] = useState<RoomStatus>(room?.status ?? "active");
+	const [monthlyRent, setMonthlyRent] = useState(minorToRupeesInput(room?.monthlyRentMinor));
+	const [securityDeposit, setSecurityDeposit] = useState(minorToRupeesInput(room?.securityDepositMinor));
 	const [errors, setErrors] = useState<Errors<RoomField>>({});
 	const [formError, setFormError] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
@@ -505,12 +512,22 @@ function RoomFormModal({
 				next[key] = message;
 			}
 		}
+		const rentMinor = monthlyRent.trim() ? rupeesToMinor(monthlyRent) : null;
+		const depositMinor = securityDeposit.trim() ? rupeesToMinor(securityDeposit) : null;
+		if (monthlyRent.trim() && rentMinor === null) {
+			next.monthlyRent = "Enter an amount in rupees, for example 6500";
+		}
+		if (securityDeposit.trim() && depositMinor === null) {
+			next.securityDeposit = "Enter an amount in rupees, for example 10000";
+		}
 		setErrors(next);
 		setFormError(null);
 		if (hasErrors(next)) {
 			return;
 		}
 		const body = {
+			monthlyRentMinor: rentMinor,
+			securityDepositMinor: depositMinor,
 			name: name.trim(),
 			code: code.trim().toLowerCase(),
 			floorLabel: emptyToNull(floorLabel),
@@ -566,6 +583,22 @@ function RoomFormModal({
 					<option value="men">Men</option>
 					<option value="women">Women</option>
 				</SelectField>
+				<TextField
+					error={errors.monthlyRent}
+					hint="Per bed, per month, in rupees. Used for rent charges."
+					inputMode="decimal"
+					label="Monthly rent (₹)"
+					onChange={(e) => setMonthlyRent(e.target.value)}
+					value={monthlyRent}
+				/>
+				<TextField
+					error={errors.securityDeposit}
+					hint="One-time, per bed, in rupees."
+					inputMode="decimal"
+					label="Security deposit (₹)"
+					onChange={(e) => setSecurityDeposit(e.target.value)}
+					value={securityDeposit}
+				/>
 				<SelectField label="Status" onChange={(e) => setStatus(e.target.value as RoomStatus)} value={status} wrapperClassName="sm:col-span-2">
 					<option value="active">Active</option>
 					<option value="maintenance">Maintenance</option>

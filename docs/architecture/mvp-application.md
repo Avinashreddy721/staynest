@@ -58,8 +58,14 @@ sequenceDiagram
 - Approval requires verified email and owner/admin role
 - Active stays are occupancy source of truth
 
+## Multi-hostel SaaS, payments, realtime
+
+- `organization_subscriptions` links each organization to a plan; property and bed creation check plan limits (HTTP 402).
+- `payments` is the ledger (integer paise, partial unique index for idempotent monthly rent). Flow: pending -> submitted -> paid; void keeps the row.
+- `RealtimeHub` Durable Object fans out hints on `org:<id>` and `user:<id>` channels. The Worker authenticates before forwarding; clients refetch via normal APIs.
+
 ## Not in this MVP
 
 - R2 uploads / KV cache
-- Phone OTP, payments, SMS
+- Phone OTP, payment gateway, SMS
 - Production email provider (documented as required before go-live)

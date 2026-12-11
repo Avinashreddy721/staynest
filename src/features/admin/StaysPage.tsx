@@ -21,6 +21,7 @@ import { errorMessage, fieldErrorsOf } from "../../lib/api.ts";
 import { formatDate, todayInputValue } from "../../lib/format.ts";
 import { inventoryApi, residentApi, stayApi } from "../../lib/services.ts";
 import { useResource } from "../../lib/useResource.ts";
+import { useRealtimeRefresh } from "../../realtime/useRealtime.ts";
 import { hasErrors, validateIsoDate, type Errors } from "../../lib/validation.ts";
 
 const PAGE_SIZE = 25;
@@ -224,6 +225,7 @@ export function StaysPage() {
 		() => stayApi.list(organizationId, { status: status || undefined, limit: PAGE_SIZE, offset }),
 		[organizationId, status, offset],
 	);
+	useRealtimeRefresh(reload, ["stay."]);
 
 	const [completing, setCompleting] = useState<StayResponse | null>(null);
 	const [endDate, setEndDate] = useState(todayInputValue());

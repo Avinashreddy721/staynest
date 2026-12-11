@@ -127,8 +127,12 @@ export function insertResidentProfileForApprovalStatement(
 ): D1PreparedStatement {
 	return db
 		.prepare(
-			`INSERT INTO resident_profiles (id, organization_id, user_id, phone)
-			SELECT ?1, ra.organization_id, ra.user_id, u.phone
+			`INSERT INTO resident_profiles (
+				id, organization_id, user_id, phone, emergency_contact_name, emergency_contact_phone
+			)
+			SELECT
+				?1, ra.organization_id, ra.user_id, COALESCE(u.phone, ra.phone),
+				ra.emergency_contact_name, ra.emergency_contact_phone
 			FROM resident_applications ra
 			INNER JOIN users u ON u.id = ra.user_id
 			WHERE ra.id = ?2

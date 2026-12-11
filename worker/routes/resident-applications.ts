@@ -1,11 +1,45 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
 	errorResponses,
+	isoDateSchema,
+	jsonBody,
 	jsonResponse,
 	organizationParamsSchema,
 	paginationQuerySchema,
 	uuidSchema,
 } from "./common.ts";
+import { paymentSchema } from "./payments.ts";
+import { staySchema } from "./stays.ts";
+
+const optionalText = (max: number) =>
+	z
+		.string()
+		.trim()
+		.max(max)
+		.nullable()
+		.optional()
+		.transform((value) => (value ? value : null));
+
+/** Optional applicant details accepted by every way of applying. */
+export const applicationDetailsBodyShape = {
+	phone: optionalText(30),
+	desiredMoveInDate: isoDateSchema.nullable().optional(),
+	preferredSharing: z.number().int().min(1).max(6).nullable().optional(),
+	occupation: optionalText(120),
+	emergencyContactName: optionalText(120),
+	emergencyContactPhone: optionalText(30),
+	notes: optionalText(1000),
+};
+
+const applicationDetailsResponseShape = {
+	phone: z.string().nullable(),
+	desiredMoveInDate: z.string().nullable(),
+	preferredSharing: z.number().int().nullable(),
+	occupation: z.string().nullable(),
+	emergencyContactName: z.string().nullable(),
+	emergencyContactPhone: z.string().nullable(),
+	notes: z.string().nullable(),
+};
 
 const applicationStatusSchema = z.enum(["pending", "approved", "rejected", "withdrawn"]);
 
@@ -26,6 +60,7 @@ export const residentApplicationSchema = z
 		reviewedByName: z.string().nullable(),
 		reviewedAt: z.string().nullable(),
 		rejectionReason: z.string().nullable(),
+		...applicationDetailsResponseShape,
 	})
 	.openapi("ResidentApplication");
 
@@ -37,16 +72,18 @@ const residentApplicationListSchema = z
 	})
 	.openapi("ResidentApplicationList");
 
-const myApplicationSchema = z
+export const myApplicationSchema = z
 	.object({
 		id: uuidSchema,
 		organizationId: uuidSchema,
+		organizationName: z.string(),
 		requestedPropertyId: uuidSchema.nullable(),
 		requestedPropertyName: z.string().nullable(),
 		status: applicationStatusSchema,
 		submittedAt: z.string(),
 		reviewedAt: z.string().nullable(),
 		rejectionReason: z.string().nullable(),
+		...applicationDetailsResponseShape,
 	})
 	.openapi("MyApplication");
 
@@ -59,8 +96,29 @@ const approveResponseSchema = z
 		message: z.string(),
 		application: residentApplicationSchema,
 		residentProfileId: uuidSchema,
+		stay: staySchema.nullable(),
+		charges: z.array(paymentSchema),
+		reservationWarning: z.string().nullable(),
 	})
 	.openapi("ApproveApplicationResponse");
+
+export const approveApplicationBodySchema = z
+	.object({
+		bedId: uuidSchema.nullable().optional(),
+		startDate: isoDateSchema.nullable().optional(),
+	})
+	.openapi("ApproveApplicationRequest");
+
+export const submitApplicationBodySchema = z
+	.object({
+		requestedPropertyId: uuidSchema.nullable().optional(),
+		...applicationDetailsBodyShape,
+	})
+	.openapi("SubmitApplicationRequest");
+
+const withdrawResponseSchema = z
+	.object({ message: z.string(), application: myApplicationSchema })
+	.openapi("WithdrawApplicationResponse");
 
 const rejectResponseSchema = z
 	.object({
@@ -135,8 +193,14 @@ export const approveResidentApplicationRoute = createRoute({
 	tags: tag,
 	summary: "Approve a resident application",
 	description:
-		"owner/admin only. Requires a verified applicant email. Atomically marks the application approved, creates the resident membership, and creates the resident profile.",
-	request: { params: applicationParamsSchema },
+		"owner/admin only. Requires a verified applicant email. Atomically marks the application approved, creates the resident membership, and creates the resident profile. Optionally pass a bedId to reserve that bed (planned stay) and create the security deposit and first-month rent charges from the room prices.",
+	request: {
+		params: applicationParamsSchema,
+		body: {
+			required: false,
+			content: { "application/json": { schema: approveApplicationBodySchema } },
+		},
+	},
 	responses: {
 		200: jsonResponse("Approved", approveResponseSchema),
 		400: errorResponses[400],
@@ -174,3 +238,45 @@ export const rejectResidentApplicationRoute = createRoute({
 	},
 });
 
+
+export const submitResidentApplicationRoute = createRoute({
+	method: "post",
+	path: "/api/organizations/{organizationId}/resident-applications",
+	tags: tag,
+	summary: "Apply to a hostel business (signed-in user)",
+	description:
+		"Any authenticated user can apply to another organization or property without creating a new account. Fails if they are already a member or already have a pending application there.",
+	request: { params: organizationParamsSchema, body: jsonBody(submitApplicationBodySchema) },
+	responses: {
+		201: jsonResponse("Application submitted", withdrawResponseSchema),
+		400: errorResponses[400],
+		401: errorResponses[401],
+		409: errorResponses[409],
+	},
+});
+
+export const withdrawResidentApplicationRoute = createRoute({
+	method: "post",
+	path: "/api/organizations/{organizationId}/resident-applications/{applicationId}/withdraw",
+	tags: tag,
+	summary: "Withdraw my pending application",
+	description: "Only the applicant, only while pending.",
+	request: { params: applicationParamsSchema },
+	responses: {
+		200: jsonResponse("Withdrawn", withdrawResponseSchema),
+		401: errorResponses[401],
+		404: errorResponses[404],
+		409: errorResponses[409],
+	},
+});
+
+export const listMyApplicationsAcrossRoute = createRoute({
+	method: "get",
+	path: "/api/me/applications",
+	tags: tag,
+	summary: "All my applications across hostel businesses",
+	responses: {
+		200: jsonResponse("My applications", myApplicationListSchema),
+		401: errorResponses[401],
+	},
+});

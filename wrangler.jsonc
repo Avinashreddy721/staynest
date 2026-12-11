@@ -10,7 +10,9 @@
 	// Newest date supported by the workerd binary shipped with
 	// @cloudflare/vite-plugin@1.70.2. A later date prevents `npm run dev` from starting.
 	"compatibility_date": "2026-11-30",
-	"compatibility_flags": ["nodejs_compat"],
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
 	"upload_source_maps": true,
 	"observability": {
 		"enabled": true,
@@ -26,9 +28,10 @@
 	"assets": {
 		"not_found_handling": "single-page-application",
 		// API routes always enter the Worker, including direct visits to /api/*.
-		"run_worker_first": ["/api/*"]
+		"run_worker_first": [
+			"/api/*"
+		]
 	},
-	
 	/**
 	 * D1 binding. The React app never uses this. Only Worker code reads env.DB.
 	 * https://developers.cloudflare.com/d1/
@@ -39,6 +42,25 @@
 			"database_name": "staynest-db",
 			"database_id": "7fa78e00-841d-4f8d-a008-3ebb01e2c257",
 			"migrations_dir": "migrations"
+		}
+	],
+	/**
+	 * Realtime hub. One SQLite-backed Durable Object per channel ("org:<id>" for
+	 * staff, "user:<id>" for residents/applicants). Worker code reads env.REALTIME.
+	 * https://developers.cloudflare.com/durable-objects/
+	 */
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "REALTIME",
+				"class_name": "RealtimeHub"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1-realtime-hub",
+			"new_sqlite_classes": ["RealtimeHub"]
 		}
 	],
 	/**
@@ -58,5 +80,12 @@
 		"APP_ENV": "development",
 		"ALLOWED_ORIGINS": "http://localhost:5173,https://staynest-app.myapp-721.workers.dev",
 		"SESSION_TTL_SECONDS": "604800"
-	}
+	},
+	"kv_namespaces": [
+		{
+			"binding": "staynest_cache",
+			"id": "70067776bb7348c28eb73521251da65d",
+			"remote": true
+		}
+	]
 }

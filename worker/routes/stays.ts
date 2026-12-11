@@ -16,6 +16,7 @@ export const staySchema = z
 		id: uuidSchema,
 		organizationId: uuidSchema,
 		residentProfileId: uuidSchema,
+		residentUserId: uuidSchema,
 		residentName: z.string(),
 		residentEmail: z.string(),
 		propertyId: uuidSchema,

@@ -5,6 +5,7 @@ import { Brand } from "../components/Brand.tsx";
 import { VerifyBanner } from "../components/VerifyBanner.tsx";
 import { Button, cx } from "../components/ui/index.tsx";
 import { humanize } from "../lib/format.ts";
+import { LiveIndicator } from "../realtime/LiveIndicator.tsx";
 
 export type NavItem = {
 	to: string;
@@ -30,6 +31,7 @@ export const icons = {
 	settings: <Icon d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.5-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14.5 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.5a7.4 7.4 0 0 0 0 2.4l-2 1.5 2 3.4 2.4-1a7 7 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z" />,
 	user: <Icon d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" />,
 	doc: <Icon d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Zm0 0v5h5M9 13h6M9 17h6" />,
+	wallet: <Icon d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2M3 7v10a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3M3 7h16a1 1 0 0 1 1 1v3m0 0h-4a2 2 0 0 0 0 4h4v-4Z" />,
 	key: <Icon d="M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8Zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3" />,
 };
 
@@ -82,6 +84,7 @@ export function WorkspaceLayout({
 				) : (
 					<p className="mt-1 truncate font-display text-lg font-semibold">{activeMembership?.organizationName}</p>
 				)}
+				<LiveIndicator />
 			</div>
 
 			<nav aria-label={`${area} navigation`} className="flex-1 overflow-y-auto px-3 py-2">

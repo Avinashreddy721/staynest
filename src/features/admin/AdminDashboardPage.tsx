@@ -9,8 +9,10 @@ import {
 	PageHeader,
 	SectionTitle,
 } from "../../components/ui/index.tsx";
-import { organizationApi } from "../../lib/services.ts";
+import { formatMoney } from "../../lib/money.ts";
+import { organizationApi, paymentApi } from "../../lib/services.ts";
 import { useResource } from "../../lib/useResource.ts";
+import { useRealtimeRefresh } from "../../realtime/useRealtime.ts";
 
 function Stat({ label, value, hint, to }: { label: string; value: ReactNode; hint?: string; to?: string }) {
 	const body = (
@@ -37,6 +39,11 @@ export function AdminDashboardPage() {
 		() => organizationApi.adminDashboard(organizationId),
 		[organizationId],
 	);
+	const payments = useResource(() => paymentApi.summary(organizationId), [organizationId]);
+	useRealtimeRefresh(() => {
+		reload();
+		payments.reload();
+	}, ["application.", "stay.", "inventory.", "payment."]);
 
 	return (
 		<>
@@ -69,6 +76,44 @@ export function AdminDashboardPage() {
 							</span>
 							<span>Review →</span>
 						</Link>
+					) : null}
+
+					{payments.data && payments.data.submittedCount > 0 ? (
+						<Link
+							className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-sage/12 px-5 py-4 text-sm font-semibold text-sage-deep transition-colors hover:bg-sage/20"
+							to="/admin/payments"
+						>
+							<span>
+								{payments.data.submittedCount} online payment{payments.data.submittedCount === 1 ? "" : "s"} waiting for your confirmation (
+								{formatMoney(payments.data.submittedMinor, payments.data.currency)})
+							</span>
+							<span>Confirm →</span>
+						</Link>
+					) : null}
+
+					{payments.data ? (
+						<section>
+							<SectionTitle>Money</SectionTitle>
+							<div className="grid gap-4 sm:grid-cols-3">
+								<Stat
+									hint={` charges`}
+									label="Pending"
+									to="/admin/payments"
+									value={formatMoney(payments.data.pendingMinor, payments.data.currency)}
+								/>
+								<Stat
+									hint={` overdue`}
+									label="Overdue"
+									to="/admin/payments"
+									value={formatMoney(payments.data.overdueMinor, payments.data.currency)}
+								/>
+								<Stat
+									label="Collected this month"
+									to="/admin/payments"
+									value={formatMoney(payments.data.collectedThisMonthMinor, payments.data.currency)}
+								/>
+							</div>
+						</section>
 					) : null}
 
 					<section>

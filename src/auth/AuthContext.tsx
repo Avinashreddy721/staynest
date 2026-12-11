@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { AuthUserResponse } from "../../shared/types/auth.ts";
 import { ApiError, setUnauthorizedHandler } from "../lib/api.ts";
-import { authApi, type RegisterInput } from "../lib/services.ts";
+import {
+	authApi,
+	saasApi,
+	type RegisterInput,
+	type SignupOrganizationInput,
+} from "../lib/services.ts";
 import { AuthContext, type AuthContextValue } from "./auth-context.ts";
 import { activeMemberships, isManagerRole, isStaffishRole, pickActiveMembership } from "./roles.ts";
 
@@ -75,6 +80,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		return result.user;
 	}, []);
 
+	const signupOrganization = useCallback(async (input: SignupOrganizationInput) => {
+		const result = await saasApi.signupOrganization(input);
+		setUser(result.user);
+		setPreferredOrganizationId(result.organization.id);
+		return result.user;
+	}, []);
+
 	const value = useMemo<AuthContextValue>(() => {
 		const memberships = user ? activeMemberships(user.memberships) : [];
 		const activeMembership = pickActiveMembership(memberships, preferredOrganizationId);
@@ -91,8 +103,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			login,
 			logout,
 			register,
+			signupOrganization,
 		};
-	}, [status, user, preferredOrganizationId, refresh, login, logout, register]);
+	}, [status, user, preferredOrganizationId, refresh, login, logout, register, signupOrganization]);
 
 	return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

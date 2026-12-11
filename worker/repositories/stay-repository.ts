@@ -308,6 +308,57 @@ export function markBedAvailableAfterCompletionStatement(
 		.bind(input.organizationId, input.stayId, input.endDate);
 }
 
+/**
+ * Holds a bed for an approved applicant: available -> reserved, but only while
+ * this planned stay is the reason (the stay must exist and be planned). Used by
+ * the approval flow; a plain planned stay created elsewhere leaves the bed alone.
+ */
+export function reserveBedForPlannedStayStatement(
+	db: D1Database,
+	input: { organizationId: string; stayId: string },
+): D1PreparedStatement {
+	return db
+		.prepare(
+			`UPDATE beds
+			SET status = 'reserved'
+			WHERE organization_id = ?1
+				AND status = 'available'
+				AND id = (
+					SELECT s.bed_id FROM stays s
+					WHERE s.organization_id = ?1 AND s.id = ?2 AND s.status = 'planned'
+				)`,
+		)
+		.bind(input.organizationId, input.stayId);
+}
+
+/**
+ * After a planned stay is cancelled, frees a bed it was holding, unless another
+ * planned or active stay still needs the bed. Never touches other bed statuses.
+ */
+export function releaseBedAfterCancelStatement(
+	db: D1Database,
+	input: { organizationId: string; stayId: string },
+): D1PreparedStatement {
+	return db
+		.prepare(
+			`UPDATE beds
+			SET status = 'available'
+			WHERE organization_id = ?1
+				AND status = 'reserved'
+				AND id = (
+					SELECT s.bed_id FROM stays s
+					WHERE s.organization_id = ?1 AND s.id = ?2 AND s.status = 'cancelled'
+				)
+				AND NOT EXISTS (
+					SELECT 1 FROM stays o
+					WHERE o.organization_id = ?1
+						AND o.bed_id = beds.id
+						AND o.status IN ('planned', 'active')
+				)`,
+		)
+		.bind(input.organizationId, input.stayId);
+}
+
 /** planned -> cancelled. Active stays must be completed instead. */
 export function cancelPlannedStayStatement(
 	db: D1Database,

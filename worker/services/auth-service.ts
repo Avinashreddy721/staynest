@@ -37,6 +37,7 @@ import {
 } from "../repositories/password-reset-repository.ts";
 import {
 	insertResidentApplicationStatement,
+	type ApplicationDetailsInput,
 } from "../repositories/resident-application-repository.ts";
 import { revokeAllSessionsForUserStatement } from "../repositories/session-repository.ts";
 import {
@@ -115,7 +116,7 @@ export async function buildAuthUserResponse(
 	return toAuthUser(user, memberships);
 }
 
-async function issueVerificationToken(
+export async function issueVerificationToken(
 	ctx: AuthServiceContext,
 	userId: string,
 	email: string,
@@ -144,6 +145,7 @@ export type RegisterInput = {
 	password: string;
 	organizationId: string;
 	requestedPropertyId?: string | null;
+	details?: ApplicationDetailsInput;
 };
 
 export type SessionIssue = {
@@ -207,6 +209,7 @@ export async function registerUser(
 				organizationId: input.organizationId,
 				userId,
 				requestedPropertyId: input.requestedPropertyId ?? null,
+				details: input.details,
 			}),
 		]);
 	} catch (error) {

@@ -11,6 +11,7 @@ import { ApplicationsPage } from "./features/admin/ApplicationsPage.tsx";
 import { BootstrapPage } from "./features/admin/BootstrapPage.tsx";
 import { OrganizationPage } from "./features/admin/OrganizationPage.tsx";
 import { PropertiesPage } from "./features/admin/PropertiesPage.tsx";
+import { PaymentsPage } from "./features/admin/PaymentsPage.tsx";
 import { PropertyDetailPage } from "./features/admin/PropertyDetailPage.tsx";
 import { ResidentDetailPage, ResidentsPage } from "./features/admin/ResidentsPage.tsx";
 import { StaysPage } from "./features/admin/StaysPage.tsx";
@@ -18,6 +19,7 @@ import { ApplicantPage } from "./features/auth/ApplicantPage.tsx";
 import { ForgotPasswordPage } from "./features/auth/ForgotPasswordPage.tsx";
 import { LoginPage } from "./features/auth/LoginPage.tsx";
 import { RegisterPage } from "./features/auth/RegisterPage.tsx";
+import { SignupPage } from "./features/auth/SignupPage.tsx";
 import { ResetPasswordPage } from "./features/auth/ResetPasswordPage.tsx";
 import { VerifyEmailPage } from "./features/auth/VerifyEmailPage.tsx";
 import {
@@ -26,6 +28,7 @@ import {
 	ResidentProfilePage,
 	ResidentStayPage,
 } from "./features/resident/ResidentPages.tsx";
+import { ResidentPaymentsPage } from "./features/resident/ResidentPaymentsPage.tsx";
 import { AdminLayout } from "./layouts/AdminLayout.tsx";
 import { AuthLayout } from "./layouts/AuthLayout.tsx";
 import { PublicLayout } from "./layouts/PublicLayout.tsx";
@@ -59,6 +62,7 @@ export default function App() {
 				<Route element={<RedirectIfAuthenticated />}>
 					<Route element={<LoginPage />} path="/login" />
 					<Route element={<RegisterPage />} path="/register" />
+					<Route element={<SignupPage />} path="/signup" />
 				</Route>
 				<Route element={<VerifyEmailPage />} path="/verify-email" />
 				<Route element={<ForgotPasswordPage />} path="/forgot-password" />
@@ -80,6 +84,7 @@ export default function App() {
 						<Route element={<ResidentsPage />} path="residents" />
 						<Route element={<ResidentDetailPage />} path="residents/:residentId" />
 						<Route element={<StaysPage />} path="stays" />
+						<Route element={<PaymentsPage />} path="payments" />
 						<Route element={<AdminAccountPage />} path="account" />
 						<Route element={<RequireRole allow="manager" />}>
 							<Route element={<OrganizationPage />} path="organization" />
@@ -92,6 +97,7 @@ export default function App() {
 					<Route element={<ResidentLayout />} path="/resident">
 						<Route element={<ResidentDashboardPage />} index />
 						<Route element={<ResidentStayPage />} path="stay" />
+						<Route element={<ResidentPaymentsPage />} path="payments" />
 						<Route element={<ResidentApplicationPage />} path="application" />
 						<Route element={<ResidentProfilePage />} path="profile" />
 						<Route element={<Navigate replace to="/resident" />} path="*" />

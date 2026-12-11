@@ -37,6 +37,9 @@ export type RoomResponse = {
 	floorLabel: string | null;
 	accommodationGender: RoomGender;
 	status: RoomStatus;
+	/** Monthly rent in minor units (paise); null = not priced yet. */
+	monthlyRentMinor: number | null;
+	securityDepositMinor: number | null;
 	bedCount: number;
 	availableBedCount: number;
 	createdAt: string;

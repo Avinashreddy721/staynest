@@ -6,7 +6,9 @@ import { optionalAuthentication } from "./middleware/authentication.ts";
 import { csrfGuard } from "./middleware/csrf.ts";
 import { mountInventoryRoutes } from "./handlers/inventory-handlers.ts";
 import { mountOrganizationRoutes } from "./handlers/organization-handlers.ts";
+import { mountPaymentRoutes } from "./handlers/payment-handlers.ts";
 import { mountPlatformRoutes } from "./handlers/platform-handlers.ts";
+import { mountSaasRoutes } from "./handlers/saas-handlers.ts";
 import { mountResidentRoutes } from "./handlers/resident-handlers.ts";
 import { handleError } from "./middleware/error-handler.ts";
 import { originGuard } from "./middleware/origin.ts";
@@ -40,6 +42,7 @@ import {
 	getDatabaseHealth,
 } from "./services/database-health-service.ts";
 import { getHealthStatus } from "./services/health-service.ts";
+import { emitRealtime } from "./services/realtime-service.ts";
 import { revokeCurrentSession } from "./services/session-service.ts";
 import type { AppEnv } from "./types/app.ts";
 
@@ -85,7 +88,23 @@ app.openapi(registerRoute, async (c) => {
 		password: body.password,
 		organizationId: body.organizationId,
 		requestedPropertyId: body.requestedPropertyId,
+		details: {
+			phone: body.phone,
+			desiredMoveInDate: body.desiredMoveInDate,
+			preferredSharing: body.preferredSharing,
+			occupation: body.occupation,
+			emergencyContactName: body.emergencyContactName,
+			emergencyContactPhone: body.emergencyContactPhone,
+			notes: body.notes,
+		},
 	});
+	await emitRealtime(c, [
+		{
+			channel: { kind: "org", organizationId: body.organizationId },
+			type: "application.submitted",
+			message: `${body.fullName} applied for a room`,
+		},
+	]);
 	return c.json(result, 201);
 });
 
@@ -174,6 +193,8 @@ mountPlatformRoutes(app);
 mountOrganizationRoutes(app);
 mountInventoryRoutes(app);
 mountResidentRoutes(app);
+mountPaymentRoutes(app);
+mountSaasRoutes(app);
 
 app.doc("/api/openapi.json", (c) => ({
 	openapi: "3.0.0",

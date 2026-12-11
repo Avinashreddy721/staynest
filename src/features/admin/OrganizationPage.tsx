@@ -15,6 +15,7 @@ import { errorMessage, fieldErrorsOf } from "../../lib/api.ts";
 import { emptyToNull } from "../../lib/format.ts";
 import { organizationApi } from "../../lib/services.ts";
 import { useResource } from "../../lib/useResource.ts";
+import { NewBusinessCard, SubscriptionCard } from "./SubscriptionCard.tsx";
 import {
 	hasErrors,
 	validateEmail,
@@ -130,6 +131,7 @@ export function OrganizationPage() {
 				subtitle="Public details shown to applicants on the registration form and landing page."
 				title="Organization settings"
 			/>
+			<SubscriptionCard />
 			{loading && !data ? <LoadingBlock label="Loading organization" /> : null}
 			{error && !data ? <ErrorState error={error} onRetry={reload} /> : null}
 			{data ? (
@@ -204,6 +206,7 @@ export function OrganizationPage() {
 					</form>
 				</Card>
 			) : null}
+			<NewBusinessCard />
 		</>
 	);
 }

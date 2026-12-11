@@ -1,6 +1,22 @@
+import type { PaymentResponse } from "./payments.ts";
+import type { StayResponse } from "./stays.ts";
+
 export type ApplicationStatus = "pending" | "approved" | "rejected" | "withdrawn";
 
-export type ResidentApplicationResponse = {
+/** Details an applicant provides so the hostel can review and place them. */
+export type ApplicationDetails = {
+	phone: string | null;
+	/** YYYY-MM-DD */
+	desiredMoveInDate: string | null;
+	/** People sharing a room the applicant prefers (1 = single room). */
+	preferredSharing: number | null;
+	occupation: string | null;
+	emergencyContactName: string | null;
+	emergencyContactPhone: string | null;
+	notes: string | null;
+};
+
+export type ResidentApplicationResponse = ApplicationDetails & {
 	id: string;
 	organizationId: string;
 	userId: string;
@@ -25,9 +41,10 @@ export type ResidentApplicationListResponse = {
 };
 
 /** Applicant-facing view; omits reviewer identity. */
-export type MyApplicationResponse = {
+export type MyApplicationResponse = ApplicationDetails & {
 	id: string;
 	organizationId: string;
+	organizationName: string;
 	requestedPropertyId: string | null;
 	requestedPropertyName: string | null;
 	status: ApplicationStatus;
@@ -44,11 +61,22 @@ export type ApproveApplicationResponse = {
 	message: string;
 	application: ResidentApplicationResponse;
 	residentProfileId: string;
+	/** Planned stay created when a bed was chosen at approval. */
+	stay: StayResponse | null;
+	/** Deposit and first-month rent charges created for that stay. */
+	charges: PaymentResponse[];
+	/** Set when the approval succeeded but the bed could not be reserved. */
+	reservationWarning: string | null;
 };
 
 export type RejectApplicationResponse = {
 	message: string;
 	application: ResidentApplicationResponse;
+};
+
+export type WithdrawApplicationResponse = {
+	message: string;
+	application: MyApplicationResponse;
 };
 
 export type ResidentActiveStaySummary = {

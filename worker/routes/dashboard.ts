@@ -1,4 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { myApplicationSchema } from "./resident-applications.ts";
 import { residentProfileSchema } from "./residents.ts";
 import { staySchema } from "./stays.ts";
 import {
@@ -31,18 +32,7 @@ const residentDashboardSchema = z
 	.object({
 		organizationId: uuidSchema,
 		profile: residentProfileSchema.nullable(),
-		latestApplication: z
-			.object({
-				id: uuidSchema,
-				organizationId: uuidSchema,
-				requestedPropertyId: uuidSchema.nullable(),
-				requestedPropertyName: z.string().nullable(),
-				status: z.enum(["pending", "approved", "rejected", "withdrawn"]),
-				submittedAt: z.string(),
-				reviewedAt: z.string().nullable(),
-				rejectionReason: z.string().nullable(),
-			})
-			.nullable(),
+		latestApplication: myApplicationSchema.nullable(),
 		activeStay: staySchema.nullable(),
 		nextPlannedStay: staySchema.nullable(),
 		property: z
